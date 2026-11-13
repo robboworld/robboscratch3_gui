@@ -177,7 +177,8 @@ const diagnose = function (snapshot) {
     const driverProblem = findings.some(finding => /^RS-(DRV|PORT|INST|LNX)-/.test(finding.code));
     const systemSeesNothing = platform === 'win32' ? (windows && Array.isArray(windows.devices) && devices.length === 0) :
         platform === 'linux' ? (linux && Array.isArray(linux.ttys) && linux.ttys.length === 0) :
-            true;
+            platform === 'darwin' ? (snapshot.macos && Array.isArray(snapshot.macos.ports) && snapshot.macos.ports.length === 0) :
+                true;
     if (isDesktop && portList && acceptedPorts.length === 0 && !driverProblem && systemSeesNothing) {
         add('RS-DEV-03', 'warning');
     }

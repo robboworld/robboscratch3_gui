@@ -303,9 +303,9 @@ class SearchPanelComponent extends Component {
         this.QCA.resetFirmwareSessionOnDeviceSearch();
       }
       this.usb_search_finished = false;
-      // Same condition as DeviceControlAPI.searchAllDevices — Chrome Bluetooth scan only on Win/Linux desktop
+      // Same condition as DeviceControlAPI.searchAllDevices — Chrome Bluetooth scan on desktop (Win/Linux/macOS)
       const useChromeBluetooth = typeof node_process !== 'undefined' &&
-        (node_process.platform === 'win32' || node_process.platform === 'linux');
+        (node_process.platform === 'win32' || node_process.platform === 'linux' || node_process.platform === 'darwin');
       const willRunBtScan = useChromeBluetooth && searchOptions.bluetooth !== false &&
         typeof this.DCA.isBluetoothSearchEnabled === 'function' &&
         this.DCA.isBluetoothSearchEnabled();
@@ -542,10 +542,10 @@ class SearchPanelComponent extends Component {
     const supportsBluetoothSearchUi = isDesktopWithBluetooth() || isMobileBridgeContext;
     const showBluetoothPhaseSearching = supportsBluetoothSearchUi && bluetoothSearchEnabled &&
       this.bluetooth_devices_state === 'searching' && this.usb_search_finished;
-    // Bluetooth robots are searched through chrome.bluetooth on Windows and Linux desktop only
+    // Bluetooth robots are searched through chrome.bluetooth on desktop (Windows, Linux, macOS)
     const bluetoothSwitch = !isMobileBridgeContext && supportsBluetoothSearchUi && this.DCA &&
       typeof this.DCA.setBluetoothSearchEnabled === 'function' && typeof node_process !== 'undefined' &&
-      (node_process.platform === 'win32' || node_process.platform === 'linux');
+      (node_process.platform === 'win32' || node_process.platform === 'linux' || node_process.platform === 'darwin');
     const bluetoothOff = supportsBluetoothSearchUi && this.DCA &&
       typeof this.DCA.isBluetoothAdapterOff === 'function' && this.DCA.isBluetoothAdapterOff();
     const showBluetoothNotFound = supportsBluetoothSearchUi && bluetoothSearchEnabled && this.bluetooth_devices_state === "not_found";

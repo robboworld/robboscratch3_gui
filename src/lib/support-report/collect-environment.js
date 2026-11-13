@@ -9,6 +9,7 @@
  *   windows     {devices: [{name, status, errorCode, deviceId, vid, pid}],
  *               drivers: [{family, inf, publishedName, version, provider, source}], memoryIntegrity}
  *   linux       {groups, inDialout, ttys: [{path, accessible}], brlttyRunning, udevRule}
+ *   macos       {ports: ['/dev/cu.*' without the system ones], usb: [{name, vid, pid, manufacturer}]}
  *   web         {serialApi, secureContext, robbolink, ports: [{usbVendorId, usbProductId}]}
  *   search      DCA.getDiagnosticsSnapshot()
  *   errors      {text, logPath} from the error journal
@@ -223,6 +224,51 @@ const collectWindows = function (cp, systemRoot, problems) {
     }));
 };
 
+// --- macOS ---------------------------------------------------------------------------------------
+
+// The system's own callout ports: never a Robbo device (same list as the search, platforms/desktop/chrome.js)
+const MACOS_SYSTEM_PORT = /^cu\.(Bluetooth-Incoming-Port|debug-console|wlan-debug|MALS|SOC)$/i;
+
+/**
+ * USB devices from system_profiler (SPUSBDataType -json), flattened: hubs and their children.
+ * @param {string} json system_profiler output
+ * @returns {Array<{name, vid, pid, manufacturer}>} devices with a vendor id
+ */
+const parseMacUsb = function (json) {
+    const devices = [];
+    const hex = value => {
+        const match = String(value || '').match(/0x([0-9a-f]{4})/i);
+        return match ? match[1].toUpperCase() : '';
+    };
+    const walk = items => (Array.isArray(items) ? items : []).forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const vid = hex(item.vendor_id);
+        if (vid) {
+            devices.push({name: item._name || '', vid, pid: hex(item.product_id), manufacturer: item.manufacturer || ''});
+        }
+        walk(item._items);
+    });
+    try {
+        walk((JSON.parse(json) || {}).SPUSBDataType);
+    } catch (e) {
+        // unreadable output: no devices
+    }
+    return devices;
+};
+
+const collectMacos = function (cp, fs) {
+    let ports = [];
+    try {
+        ports = fs.readdirSync('/dev')
+            .filter(name => /^cu\./.test(name) && !MACOS_SYSTEM_PORT.test(name))
+            .map(name => `/dev/${name}`);
+    } catch (e) {
+        // /dev unreadable: the list stays empty
+    }
+    return run(cp, '/usr/sbin/system_profiler', ['SPUSBDataType', '-json'])
+        .then(result => ({ports, usb: result.error ? null : parseMacUsb(result.stdout)}));
+};
+
 // --- Linux ---------------------------------------------------------------------------------------
 
 const collectLinux = function (cp, fs) {
@@ -319,6 +365,7 @@ const collect = function ({dca, version, quick, windows: presetWindows}) {
     let installPromise = Promise.resolve(runtime === 'desktop' ? {state: 'unknown'} : null);
     let windowsPromise = Promise.resolve(null);
     let linuxPromise = Promise.resolve(null);
+    let macosPromise = Promise.resolve(null);
     const webPromise = runtime === 'web' ? guard(collectWeb(), 'Web Serial') : Promise.resolve(null);
 
     if (platform === 'win32' && cp && fs && path) {
@@ -328,10 +375,12 @@ const collect = function ({dca, version, quick, windows: presetWindows}) {
         else if (!quick) windowsPromise = guard(collectWindows(cp, systemRoot, problems), 'Windows devices');
     } else if (platform === 'linux' && cp && fs) {
         linuxPromise = guard(collectLinux(cp, fs), 'Linux devices');
+    } else if (platform === 'darwin' && cp && fs) {
+        macosPromise = guard(collectMacos(cp, fs), 'macOS devices');
     }
 
-    return Promise.all([systemPromise, installPromise, windowsPromise, linuxPromise, webPromise])
-        .then(([system, install, windows, linux, web]) => ({
+    return Promise.all([systemPromise, installPromise, windowsPromise, linuxPromise, macosPromise, webPromise])
+        .then(([system, install, windows, linux, macos, web]) => ({
             generatedAt: new Date().toISOString(),
             version: version || '',
             runtime,
@@ -345,6 +394,7 @@ const collect = function ({dca, version, quick, windows: presetWindows}) {
             install,
             windows,
             linux,
+            macos,
             web,
             search,
             errors: {text: getErrorJournalText(), logPath: getErrorJournalFilePath()},
@@ -368,5 +418,6 @@ export {
     collectEnvironment,
     collectWindowsSystem,
     parsePnputilDrivers,
+    parseMacUsb,
     driverFamily
 };

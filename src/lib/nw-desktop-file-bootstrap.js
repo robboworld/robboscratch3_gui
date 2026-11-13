@@ -51,6 +51,12 @@ export default function initNwDesktopFileBootstrap () {
             if (win && typeof win.maximize === 'function') {
                 win.maximize();
             }
+            // macOS: without the standard app menu NW.js has no Cmd+C / Cmd+V / Cmd+Z / Cmd+Q
+            if (win && nw.require('process').platform === 'darwin' && typeof nwGui.Menu === 'function') {
+                const menubar = new nwGui.Menu({type: 'menubar'});
+                menubar.createMacBuiltin('Robbo Scratch');
+                win.menu = menubar;
+            }
         } catch (e) {
             // no-op
         }

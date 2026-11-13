@@ -118,6 +118,13 @@ const linuxLines = linux => [
     `CH340 udev rule: ${linux.udevRule || 'missing'}`
 ];
 
+const macosLines = macos => [
+    `Serial ports: ${macos.ports.length ? macos.ports.join(', ') : 'none'}`,
+    `USB devices: ${!macos.usb ? 'unknown' : macos.usb.length ?
+        macos.usb.map(device => `${device.name} (${device.vid}:${device.pid}${device.manufacturer ? `, ${device.manufacturer}` : ''})`).join('; ') :
+        'none'}`
+];
+
 const webLines = web => [
     `Web Serial: ${yesNo(web.serialApi)}`,
     `Secure context: ${yesNo(web.secureContext)}`,
@@ -154,6 +161,7 @@ const formatReport = function (snapshot, findings, formatMessage) {
     if (snapshot.install) lines = lines.concat(section('INSTALLATION'), installLines(snapshot.install));
     if (snapshot.windows) lines = lines.concat(section('USB DEVICES AND DRIVERS (WINDOWS)'), windowsLines(snapshot.windows));
     if (snapshot.linux) lines = lines.concat(section('USB DEVICES (LINUX)'), linuxLines(snapshot.linux));
+    if (snapshot.macos) lines = lines.concat(section('USB DEVICES (MACOS)'), macosLines(snapshot.macos));
     if (snapshot.web) lines = lines.concat(section('BROWSER'), webLines(snapshot.web));
 
     const search = snapshot.search;
