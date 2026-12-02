@@ -1307,6 +1307,16 @@ class QuadcopterPalleteComponent extends Component {
                         ) : null}
                     </span>
                 </div>
+                {copter.connected && !this.state.compact ? (
+                    // A copter connected as it is (own channel, factory address) stays «new» for good:
+                    // without this its battery and position were never shown.
+                    <div className={styles.cardMetrics}>
+                        {this.renderBattery(copter.battery && copter.battery.percent, copter.battery, true)}
+                        {this.renderLinkBars(copter.linkQuality)}
+                        {this.renderCoords((copter.telemetry || {}).x, (copter.telemetry || {}).y,
+                            (copter.telemetry || {}).z)}
+                    </div>
+                ) : null}
                 {this.renderAttention(notices)}
             </div>
         );
