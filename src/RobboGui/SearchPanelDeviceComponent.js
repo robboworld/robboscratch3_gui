@@ -1578,7 +1578,12 @@ class SearchPanelDeviceComponent extends Component {
             // An empty group never opens a copter session, so the end of the scan itself is the signal.
             if (typeof this.props.QCA.subscribeScanFinished === 'function') {
                 this._unsubscribeCopterScan = this.props.QCA.subscribeScanFinished(info => {
-                    if (!info.connected && !info.foundIds.length) this._maybeFindCopterInOtherGroups();
+                    if (info.connected || info.foundIds.length) return;
+                    // Nobody answered: no copter session reports the end, the row stops «Searching» itself
+                    if (this._debugMounted === true && this.state.quadcopterRowPhase === 'searching') {
+                        this.setState({quadcopterRowPhase: 'idle'});
+                    }
+                    this._maybeFindCopterInOtherGroups();
                 });
             }
             if (typeof this.props.QCA.isQuadcopterPreflightActive === 'function' &&
