@@ -343,6 +343,21 @@ const messages = defineMessages({
         description: 'Move a found copter to this computer group',
         defaultMessage: 'Move to my group'
     },
+    connectAsIs: {
+        id: 'gui.RobboGui.QuadcopterPalette.connectAsIs',
+        description: 'Connect a found copter on its own channel without changing its settings',
+        defaultMessage: 'Connect as it is'
+    },
+    connectingAsIs: {
+        id: 'gui.RobboGui.QuadcopterPalette.connectingAsIs',
+        description: 'A found copter is being connected on its own channel',
+        defaultMessage: 'Connecting {name} on channel {channel}…'
+    },
+    connectAsIsFailed: {
+        id: 'gui.RobboGui.QuadcopterPalette.connectAsIsFailed',
+        description: 'A found copter did not connect on its own channel',
+        defaultMessage: '{name} on channel {channel} did not connect'
+    },
     adopting: {
         id: 'gui.RobboGui.QuadcopterPalette.adopting',
         description: 'A found copter is being moved to this group',
@@ -586,6 +601,19 @@ class QuadcopterPalleteComponent extends Component {
         });
         setStatus('adopting');
         this.props.QCA.adoptLostCopter(lost).then(ok => setStatus(ok ? 'done' : 'failed'));
+    }
+
+    /** Connect a found copter on its own channel: nothing is written into it (another project keeps it). */
+    handleConnectAsIs (lost) {
+        const setStatus = status => this.setState(state => {
+            if (!state.lost) return null;
+            const list = status === 'done' ?
+                state.lost.list.filter(item => item !== lost) :
+                state.lost.list.map(item => (item === lost ? Object.assign(item, {status}) : item));
+            return {lost: Object.assign({}, state.lost, {list})};
+        });
+        setStatus('connecting');
+        this.props.QCA.connectLostCopter(lost).then(ok => setStatus(ok ? 'done' : 'connectFailed'));
     }
 
     startPoseKey (copter) {
@@ -968,6 +996,15 @@ class QuadcopterPalleteComponent extends Component {
                         onClick={notice.action}
                     >
                         {notice.actionLabel}
+                    </button>
+                ) : null}
+                {notice.secondaryAction ? (
+                    <button
+                        type="button"
+                        className={styles.attentionAction}
+                        onClick={notice.secondaryAction}
+                    >
+                        {notice.secondaryLabel}
                     </button>
                 ) : null}
             </div>
@@ -1657,13 +1694,21 @@ class QuadcopterPalleteComponent extends Component {
             if (item.status === 'adopting') {
                 return {kind: 'info', text: intl.formatMessage(messages.adopting, {name})};
             }
+            if (item.status === 'connecting') {
+                return {kind: 'info', text: intl.formatMessage(messages.connectingAsIs, {name, channel: item.channel})};
+            }
+            let text = intl.formatMessage(messages.lostFound, {name, channel: item.channel});
+            if (item.status === 'failed') text = intl.formatMessage(messages.adoptFailed, {name});
+            if (item.status === 'connectFailed') {
+                text = intl.formatMessage(messages.connectAsIsFailed, {name, channel: item.channel});
+            }
             return {
-                kind: item.status === 'failed' ? 'warning' : 'info',
-                text: item.status === 'failed' ?
-                    intl.formatMessage(messages.adoptFailed, {name}) :
-                    intl.formatMessage(messages.lostFound, {name, channel: item.channel}),
+                kind: item.status === 'failed' || item.status === 'connectFailed' ? 'warning' : 'info',
+                text,
                 actionLabel: intl.formatMessage(messages.adopt),
-                action: () => this.handleAdopt(item)
+                action: () => this.handleAdopt(item),
+                secondaryLabel: intl.formatMessage(messages.connectAsIs),
+                secondaryAction: () => this.handleConnectAsIs(item)
             };
         }));
     }

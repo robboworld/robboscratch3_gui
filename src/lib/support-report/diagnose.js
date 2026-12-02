@@ -127,6 +127,14 @@ const diagnoseCrazyradio = function (snapshot, allEvents, add) {
         return;
     }
     const done = search.filter(event => event.kind === 'copter_search_done').pop();
+    // Connected as it is on its own channel after the search: nothing to report
+    if (search.some(event => event.kind === 'copter_own_channel' && event.data.connected === true)) return;
+    const lostScan = search.filter(event => event.kind === 'copter_lost_scan').pop();
+    if (lostScan && lostScan.data.found && lostScan.data.found !== 'none') {
+        const first = String(lostScan.data.found).split(',')[0];
+        add('RS-RADIO-05', 'warning', {channel: first.split('@')[1] || '-'});
+        return;
+    }
     if (done && done.data.found === 'none' && !failedOpen && (opened || plugged)) {
         const start = search[0].data || {};
         add('RS-RADIO-04', 'warning', {group: typeof start.group === 'undefined' ? '-' : start.group});

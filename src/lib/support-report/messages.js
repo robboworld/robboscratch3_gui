@@ -165,6 +165,16 @@ const findingMessages = defineMessages({
         description: 'Support report: what to do when no quadcopter answered',
         defaultMessage: 'Check that the quadcopter is switched on and charged, choose the same group as the quadcopter in the quadcopter palette and press «Search devices».'
     },
+    'RS-RADIO-05.title': {
+        id: 'gui.supportReport.RS-RADIO-05.title',
+        description: 'Support report: a copter answers on a radio channel outside the Robbo Scratch groups',
+        defaultMessage: 'A quadcopter answers on channel {channel}, which is not a Robbo Scratch group channel (it was set up in cfclient or another project).'
+    },
+    'RS-RADIO-05.action': {
+        id: 'gui.supportReport.RS-RADIO-05.action',
+        description: 'Support report: what to do when a copter is on a channel outside the groups',
+        defaultMessage: 'Press «Connect» in the quadcopter row of the Devices panel: the copter is connected as it is, its settings stay unchanged. To use it in a group, choose «Move to my group» in the quadcopter palette.'
+    },
     'OK.title': {
         id: 'gui.supportReport.OK.title',
         description: 'Support report: no known problem found',

@@ -88,6 +88,46 @@ const messages = defineMessages({
         description: 'Quadcopter row hint: no copter in this group, looking in the other radio groups',
         defaultMessage: 'No copter in group {group}. Looking in the other groups…'
     },
+    quadcopter_own_channel_scanning: {
+        id: 'gui.SearchPanelDeviceComponent.quadcopter_own_channel_scanning',
+        description: 'Quadcopter row hint: no copter in any group, looking on every radio channel',
+        defaultMessage: 'No copter in the groups. Looking on every radio channel…'
+    },
+    quadcopter_found_own_channel: {
+        id: 'gui.SearchPanelDeviceComponent.quadcopter_found_own_channel',
+        description: 'Quadcopter row hint: a copter answered on a radio channel outside the Robbo Scratch groups (set up in cfclient or another project)',
+        defaultMessage: '{name} answers on channel {channel}: it is not a Robbo Scratch group channel. It can be connected as it is, its settings stay unchanged.'
+    },
+    quadcopter_connect_own_channel: {
+        id: 'gui.SearchPanelDeviceComponent.quadcopter_connect_own_channel',
+        description: 'Quadcopter row button: connect a copter found on a channel outside the groups without changing it',
+        defaultMessage: 'Connect'
+    },
+    quadcopter_connecting_own_channel: {
+        id: 'gui.SearchPanelDeviceComponent.quadcopter_connecting_own_channel',
+        description: 'Quadcopter row hint: connecting to a copter on a channel outside the groups',
+        defaultMessage: 'Connecting on channel {channel}…'
+    },
+    quadcopter_own_channel_failed: {
+        id: 'gui.SearchPanelDeviceComponent.quadcopter_own_channel_failed',
+        description: 'Quadcopter row hint: the copter found on a channel outside the groups did not connect',
+        defaultMessage: 'The copter on channel {channel} did not connect. Check that it is switched on and press «Search again».'
+    },
+    quadcopter_copter_number: {
+        id: 'gui.SearchPanelDeviceComponent.quadcopter_copter_number',
+        description: 'Name of a numbered copter in a Devices row hint',
+        defaultMessage: 'Copter {number}'
+    },
+    quadcopter_new_copter: {
+        id: 'gui.SearchPanelDeviceComponent.quadcopter_new_copter',
+        description: 'Name of a factory (not numbered) copter in a Devices row hint',
+        defaultMessage: 'A new copter'
+    },
+    quadcopter_details_own_channel: {
+        id: 'gui.SearchPanelDeviceComponent.quadcopter_details_own_channel',
+        description: 'Quadcopter row details: the copter is connected on its own channel outside the groups',
+        defaultMessage: 'channel {channel}, outside the groups'
+    },
     quadcopter_not_found_any_group: {
         id: 'gui.SearchPanelDeviceComponent.quadcopter_not_found_any_group',
         description: 'Quadcopter row hint: the dongle works, no copter answered in this group nor in the other radio groups',
@@ -1098,6 +1138,27 @@ class SearchPanelDeviceComponent extends Component {
             } else if (this.state.quadcopterGroupScanning) {
                 view.hint = intl.formatMessage(messages.quadcopter_group_scanning, {group: currentGroup});
                 view.tone = 'wait';
+            } else if (this.state.quadcopterOwnChannelScanning) {
+                view.hint = intl.formatMessage(messages.quadcopter_own_channel_scanning);
+                view.tone = 'wait';
+            } else if (this.state.quadcopterOwnChannel && view.tone !== 'ok') {
+                const found = this.state.quadcopterOwnChannel;
+                const name = found.number ?
+                    intl.formatMessage(messages.quadcopter_copter_number, {number: found.number}) :
+                    intl.formatMessage(messages.quadcopter_new_copter);
+                if (found.status === 'connecting') {
+                    view.hint = intl.formatMessage(messages.quadcopter_connecting_own_channel, {channel: found.channel});
+                    view.tone = 'wait';
+                } else if (found.status === 'failed') {
+                    view.hint = intl.formatMessage(messages.quadcopter_own_channel_failed, {channel: found.channel});
+                } else {
+                    view.hint = intl.formatMessage(messages.quadcopter_found_own_channel, {name, channel: found.channel});
+                    view.action = {
+                        label: intl.formatMessage(messages.quadcopter_connect_own_channel),
+                        run: () => this._connectOwnChannelCopter(found)
+                    };
+                    view.tone = 'act';
+                }
             } else if (this.state.quadcopterOtherGroupsEmpty && view.tone === 'err') {
                 view.hint = intl.formatMessage(messages.quadcopter_not_found_any_group, {group: currentGroup});
             }
@@ -1293,7 +1354,12 @@ class SearchPanelDeviceComponent extends Component {
         const rows = [];
         const group = qca && typeof qca.getRadioGroup === 'function' ? qca.getRadioGroup() : null;
         const channels = qca && typeof qca.getRadioGroupChannels === 'function' ? qca.getRadioGroupChannels() : [];
-        if (group) {
+        const ownChannel = qca && typeof qca.getCopters === 'function' ?
+            (qca.getCopters().find(copter => copter.connected && copter.ownChannel) || null) : null;
+        if (ownChannel) {
+            rows.push([intl.formatMessage(messages.details_radio),
+                intl.formatMessage(messages.quadcopter_details_own_channel, {channel: ownChannel.ownChannel})]);
+        } else if (group) {
             rows.push([intl.formatMessage(messages.details_radio),
                 intl.formatMessage(messages.details_radio_value, {group, channel: channels[group - 1]})]);
         }
@@ -1567,6 +1633,8 @@ class SearchPanelDeviceComponent extends Component {
                                 quadcopterRowPhase: 'connected',
                                 quadcopterOtherGroups: null,
                                 quadcopterOtherGroupsEmpty: false,
+                                quadcopterOwnChannel: null,
+                                quadcopterOwnChannelScanning: false,
                                 quadcopterGroupScanning: false,
                                 quadcopterFirmwareUpdate: null
                             });
@@ -1780,12 +1848,44 @@ class SearchPanelDeviceComponent extends Component {
         const epoch = this.props.searchEpoch;
         if (this._groupScanEpoch === epoch) return;
         this._groupScanEpoch = epoch;
-        this.setState({quadcopterGroupScanning: true, quadcopterOtherGroups: null, quadcopterOtherGroupsEmpty: false});
+        this.setState({quadcopterGroupScanning: true, quadcopterOtherGroups: null, quadcopterOtherGroupsEmpty: false,
+            quadcopterOwnChannel: null, quadcopterOwnChannelScanning: false});
         qca.findCoptersInOtherGroups().then(found => {
             if (this._debugMounted !== true) return;
             const any = Boolean(found && found.length);
             this.setState({quadcopterGroupScanning: false, quadcopterOtherGroups: any ? found : null,
                 quadcopterOtherGroupsEmpty: !any});
+            if (!any) this._maybeFindCopterOnOwnChannel(epoch);
+        });
+    }
+
+    /**
+     * Not in any group: a copter set up in cfclient or another project may answer on a channel outside the
+     * groups. Scan every channel once per search and offer to connect it as it is.
+     * @param {number} epoch the search this scan belongs to
+     */
+    _maybeFindCopterOnOwnChannel(epoch) {
+        const qca = this.props.QCA;
+        if (!qca || typeof qca.findLostCopters !== 'function' || typeof qca.connectLostCopter !== 'function') return;
+        this.setState({quadcopterOwnChannelScanning: true, quadcopterOwnChannel: null});
+        qca.findLostCopters().then(list => {
+            if (this._debugMounted !== true || this.props.searchEpoch !== epoch) return;
+            // Copters on another group channel are offered by the group scan above; here the rest first
+            const found = (list || []).find(item => item.group === null) || (list || [])[0] || null;
+            this.setState({
+                quadcopterOwnChannelScanning: false,
+                quadcopterOwnChannel: found ? Object.assign({}, found, {status: 'found'}) : null,
+                quadcopterOtherGroupsEmpty: !found
+            });
+        });
+    }
+
+    _connectOwnChannelCopter(found) {
+        const qca = this.props.QCA;
+        this.setState({quadcopterOwnChannel: Object.assign({}, found, {status: 'connecting'})});
+        qca.connectLostCopter(found).then(ok => {
+            if (this._debugMounted !== true) return;
+            this.setState({quadcopterOwnChannel: ok ? null : Object.assign({}, found, {status: 'failed'})});
         });
     }
 

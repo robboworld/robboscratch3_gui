@@ -228,6 +228,26 @@ describe('diagnose: Crazyradio', () => {
         ]))).toEqual([]);
     });
 
+    test('copter on a channel outside the groups', () => {
+        const findings = diagnose(radioSnapshot(0, [
+            event('copter_search_start', {group: 4}),
+            event('radio_open', {ok: true, step: 'opened'}),
+            event('copter_search_done', {found: 'none', connected: false}),
+            event('copter_lost_scan', {found: 'new@67'})
+        ]));
+        expect(findings.map(finding => [finding.code, finding.values.channel])).toEqual([['RS-RADIO-05', '67']]);
+    });
+
+    test('connected as it is on its own channel: no findings', () => {
+        expect(codes(radioSnapshot(0, [
+            event('copter_search_start', {group: 4}),
+            event('radio_open', {ok: true, step: 'opened'}),
+            event('copter_search_done', {found: 'none', connected: false}),
+            event('copter_lost_scan', {found: 'new@67'}),
+            event('copter_own_channel', {id: 'new', channel: 67, connected: true})
+        ]))).toEqual([]);
+    });
+
     test('a failed open retried successfully in the same search is not a finding', () => {
         expect(codes(radioSnapshot(0, [
             event('copter_search_start', {group: 1}),
