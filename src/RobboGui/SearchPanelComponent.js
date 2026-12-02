@@ -291,6 +291,7 @@ class SearchPanelComponent extends Component {
       // No Crazyradio plugged in: there is no copter to wait for
       if (this._quadcopterAwaitingFirstSearchingEmit && typeof this.QCA.checkDonglePresent === 'function') {
         this.QCA.checkDonglePresent().then(present => {
+          this._setDonglePlugged(present);
           if (present || !this._quadcopterAwaitingFirstSearchingEmit) return;
           this._quadcopterAwaitingFirstSearchingEmit = false;
           if (this._isMounted) this.setState({ uiRev: Date.now() });
@@ -395,6 +396,8 @@ class SearchPanelComponent extends Component {
         );
         if (!dongleNow && !searchingNow && !qcaFirmwareBusy) {
           this._quadcopterRowPinnedForSession = false;
+          // The radio was closed: the row stays while the dongle is still plugged in
+          this._checkDonglePlugged();
         }
         this._refreshDeviceList();
         if (this._isMounted) {
@@ -468,6 +471,19 @@ class SearchPanelComponent extends Component {
     this.setState({ uiRev: Date.now() });
   }
 
+  /** Is a Crazyradio plugged in (a USB lookup, the radio is not opened)? Keeps the quadcopter row. */
+  _checkDonglePlugged() {
+    if (!shouldProbeQuadcopterOnDeviceSearch(this.QCA) || typeof this.QCA.checkDonglePresent !== 'function') return;
+    this.QCA.checkDonglePresent().then(present => this._setDonglePlugged(present));
+  }
+
+  _setDonglePlugged(present) {
+    if (this._donglePlugged === present) return;
+    this._donglePlugged = present;
+    this._refreshDeviceList();
+    if (this._isMounted) this.setState({ uiRev: Date.now() });
+  }
+
   _refreshDeviceList() {
     const newList = buildDeviceRows(this.DCA.getDevices());
     const qcaDongleAvailable = this.QCA && typeof this.QCA.isDongleAvailable === 'function' && this.QCA.isDongleAvailable();
@@ -478,9 +494,13 @@ class SearchPanelComponent extends Component {
     if (qcaDongleAvailable) {
       this._quadcopterRowPinnedForSession = true;
     }
-    /** Do not show the row while radio search runs before the dongle is detected (searching + !dongle). */
+    /**
+     * Do not show the row while radio search runs before the dongle is detected (searching + !dongle).
+     * A plugged-in dongle keeps the row even when no copter answered: the row tells why (another group, switched off).
+     */
     const showQuadcopterRow = this.QCA && (
       qcaDongleAvailable ||
+      this._donglePlugged === true ||
       this._quadcopterRowPinnedForSession ||
       qcaFirmwareBusy
     );

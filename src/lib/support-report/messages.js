@@ -125,6 +125,46 @@ const findingMessages = defineMessages({
         description: 'Support report: what to do when no port was chosen',
         defaultMessage: 'Press «Search devices», choose the device in the browser window and press «Connect». If the device is not in the list, check the cable; on Windows it also needs the driver from the Robbo Scratch installer.'
     },
+    'RS-RADIO-01.title': {
+        id: 'gui.supportReport.RS-RADIO-01.title',
+        description: 'Support report: the quadcopter dongle has no working driver',
+        defaultMessage: 'The Crazyradio dongle is plugged in, but Windows has no working driver for it: {devices}.'
+    },
+    'RS-RADIO-01.action': {
+        id: 'gui.supportReport.RS-RADIO-01.action',
+        description: 'Support report: what to do when the dongle has no driver',
+        defaultMessage: 'Start menu → Robbo → «Install Crazyradio driver»: select device 1915:7777, choose WinUSB and press Install Driver. Then unplug and plug in the dongle.'
+    },
+    'RS-RADIO-02.title': {
+        id: 'gui.supportReport.RS-RADIO-02.title',
+        description: 'Support report: the dongle is plugged in but the program cannot open it',
+        defaultMessage: 'The Crazyradio dongle is plugged in, but Robbo Scratch cannot open it ({reason}).'
+    },
+    'RS-RADIO-02.action': {
+        id: 'gui.supportReport.RS-RADIO-02.action',
+        description: 'Support report: what to do when the dongle cannot be opened',
+        defaultMessage: 'Close other programs that use the dongle (cfclient, Python scripts, a second Robbo Scratch window), unplug and plug in the dongle and press «Search devices». If it repeats, reinstall the driver: Start menu → Robbo → «Install Crazyradio driver» (WinUSB).'
+    },
+    'RS-RADIO-03.title': {
+        id: 'gui.supportReport.RS-RADIO-03.title',
+        description: 'Support report: the dongle is plugged in, the quadcopter was not searched yet',
+        defaultMessage: 'The Crazyradio dongle is plugged in, but the quadcopter has not been searched for since the start.'
+    },
+    'RS-RADIO-03.action': {
+        id: 'gui.supportReport.RS-RADIO-03.action',
+        description: 'Support report: what to do when the quadcopter was not searched',
+        defaultMessage: 'Switch on the quadcopter and press «Search devices»: the quadcopter is searched only by this button, not when the program starts or the dongle is plugged in.'
+    },
+    'RS-RADIO-04.title': {
+        id: 'gui.supportReport.RS-RADIO-04.title',
+        description: 'Support report: the dongle works, no quadcopter answered',
+        defaultMessage: 'The Crazyradio dongle works, but no quadcopter answered (group {group}).'
+    },
+    'RS-RADIO-04.action': {
+        id: 'gui.supportReport.RS-RADIO-04.action',
+        description: 'Support report: what to do when no quadcopter answered',
+        defaultMessage: 'Check that the quadcopter is switched on and charged, choose the same group as the quadcopter in the quadcopter palette and press «Search devices».'
+    },
     'OK.title': {
         id: 'gui.supportReport.OK.title',
         description: 'Support report: no known problem found',

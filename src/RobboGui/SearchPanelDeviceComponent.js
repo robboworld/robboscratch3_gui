@@ -88,6 +88,11 @@ const messages = defineMessages({
         description: 'Quadcopter row hint: no copter in this group, looking in the other radio groups',
         defaultMessage: 'No copter in group {group}. Looking in the other groups…'
     },
+    quadcopter_not_found_any_group: {
+        id: 'gui.SearchPanelDeviceComponent.quadcopter_not_found_any_group',
+        description: 'Quadcopter row hint: the dongle works, no copter answered in this group nor in the other radio groups',
+        defaultMessage: 'No copter answered in group {group} or in the other groups. Switch the copter on, check the charge and press «Search again».'
+    },
     quadcopter_found_in_group: {
         id: 'gui.SearchPanelDeviceComponent.quadcopter_found_in_group',
         description: 'Quadcopter row hint: copters {numbers} answered in another radio group {group}; this computer uses group {current}',
@@ -1093,6 +1098,8 @@ class SearchPanelDeviceComponent extends Component {
             } else if (this.state.quadcopterGroupScanning) {
                 view.hint = intl.formatMessage(messages.quadcopter_group_scanning, {group: currentGroup});
                 view.tone = 'wait';
+            } else if (this.state.quadcopterOtherGroupsEmpty && view.tone === 'err') {
+                view.hint = intl.formatMessage(messages.quadcopter_not_found_any_group, {group: currentGroup});
             }
             return view;
         }
@@ -1559,6 +1566,7 @@ class SearchPanelDeviceComponent extends Component {
                                 quadcopterFlashStatus: null,
                                 quadcopterRowPhase: 'connected',
                                 quadcopterOtherGroups: null,
+                                quadcopterOtherGroupsEmpty: false,
                                 quadcopterGroupScanning: false,
                                 quadcopterFirmwareUpdate: null
                             });
@@ -1767,16 +1775,18 @@ class SearchPanelDeviceComponent extends Component {
         const epoch = this.props.searchEpoch;
         if (this._groupScanEpoch === epoch) return;
         this._groupScanEpoch = epoch;
-        this.setState({quadcopterGroupScanning: true, quadcopterOtherGroups: null});
+        this.setState({quadcopterGroupScanning: true, quadcopterOtherGroups: null, quadcopterOtherGroupsEmpty: false});
         qca.findCoptersInOtherGroups().then(found => {
             if (this._debugMounted !== true) return;
-            this.setState({quadcopterGroupScanning: false, quadcopterOtherGroups: found && found.length ? found : null});
+            const any = Boolean(found && found.length);
+            this.setState({quadcopterGroupScanning: false, quadcopterOtherGroups: any ? found : null,
+                quadcopterOtherGroupsEmpty: !any});
         });
     }
 
     _switchQuadcopterGroup(group) {
         const qca = this.props.QCA;
-        this.setState({quadcopterOtherGroups: null});
+        this.setState({quadcopterOtherGroups: null, quadcopterOtherGroupsEmpty: false});
         Promise.resolve(qca.setRadioGroup(group)).then(() => qca.searchQuadcopterDevices());
     }
 

@@ -177,6 +177,67 @@ describe('diagnose', () => {
     });
 });
 
+describe('diagnose: Crazyradio', () => {
+    const radioDevice = errorCode => ({
+        name: 'Crazyradio PA USB Dongle', status: errorCode ? 'Error' : 'OK', errorCode,
+        deviceId: 'USB\\VID_1915&PID_7777\\AD055F0002', vid: '1915', pid: '7777'
+    });
+    const radioSnapshot = (errorCode, events, programDevices) => windowsSnapshot({
+        windows: {devices: [radioDevice(errorCode)], drivers: [], memoryIntegrity: false},
+        crazyradio: {usbApi: true, devices: typeof programDevices === 'undefined' ? [{version: 0x99}] : programDevices,
+            error: '', opened: false},
+        search: searchWith([], events)
+    });
+
+    test('dongle without a driver', () => {
+        expect(codes(radioSnapshot(28))).toEqual(['RS-RADIO-01']);
+    });
+
+    test('dongle plugged in, the copter was never searched (and no «nothing plugged in»)', () => {
+        expect(codes(radioSnapshot(0))).toEqual(['RS-RADIO-03']);
+    });
+
+    test('dongle held by another program', () => {
+        const findings = diagnose(radioSnapshot(0, [
+            event('copter_search_start', {group: 1}),
+            event('radio_open', {ok: false, step: 'claim_interface', message: 'Failed to claim interface'}),
+            event('copter_search_done', {found: 'none', connected: false})
+        ]));
+        expect(findings.map(finding => [finding.code, finding.values.reason]))
+            .toEqual([['RS-RADIO-02', 'claim_interface: Failed to claim interface']]);
+    });
+
+    test('Device Manager sees the dongle, the program does not', () => {
+        expect(codes(radioSnapshot(0, [], []))).toEqual(['RS-RADIO-02']);
+    });
+
+    test('dongle opened, no copter answered', () => {
+        const findings = diagnose(radioSnapshot(0, [
+            event('copter_search_start', {group: 2}),
+            event('radio_open', {ok: true, step: 'opened'}),
+            event('copter_search_done', {found: 'none', connected: false})
+        ]));
+        expect(findings.map(finding => [finding.code, finding.values.group])).toEqual([['RS-RADIO-04', 2]]);
+    });
+
+    test('copter found: no findings', () => {
+        expect(codes(radioSnapshot(0, [
+            event('copter_search_start', {group: 1}),
+            event('radio_open', {ok: true, step: 'opened'}),
+            event('copter_search_done', {found: '1', connected: true})
+        ]))).toEqual([]);
+    });
+
+    test('a failed open retried successfully in the same search is not a finding', () => {
+        expect(codes(radioSnapshot(0, [
+            event('copter_search_start', {group: 1}),
+            event('radio_open', {ok: false, step: 'timeout'}),
+            event('radio_open', {ok: true, step: 'opened'}),
+            event('copter_search_done', {found: '3', connected: true})
+        ]))).toEqual([]);
+    });
+});
+
 describe('helpers', () => {
     test('compareVersions', () => {
         expect(compareVersions('2.12.16', '2.12.36.4')).toBeLessThan(0);
@@ -224,6 +285,24 @@ describe('formatReport', () => {
         expect(text).toContain('C:\\Users\\***\\Desktop\\RobboScratch');
         expect(text).not.toMatch(/Ivan|ivan/);
         expect(text).not.toMatch(/[^\r]\n/);
+    });
+
+    test('Crazyradio section', () => {
+        const snapshot = windowsSnapshot({
+            crazyradio: {usbApi: true, devices: [{version: 0x99, productName: 'Crazyradio PA USB Dongle'}],
+                error: '', opened: false},
+            search: searchWith([], [
+                event('copter_search_start', {group: 1, background: false}),
+                event('radio_open', {ok: false, step: 'claim_interface', message: 'busy'}),
+                event('copter_search_done', {found: 'none', connected: false, dongleOpen: false})
+            ])
+        });
+        const text = formatReport(snapshot, diagnose(snapshot));
+        expect(text).toContain('CRAZYRADIO (QUADCOPTER)');
+        expect(text).toContain('Seen by the program: Crazyradio PA USB Dongle version=0x0099 (Crazyradio PA)');
+        expect(text).toContain('Open now: no');
+        expect(text).toMatch(/Last open: \S+ radio_open ok=false step=claim_interface message=busy/);
+        expect(text).toContain('[RS-RADIO-02]');
     });
 
     test('maskUserPaths', () => {
