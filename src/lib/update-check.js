@@ -3,7 +3,7 @@
  * (scripts/lib/latest-json.mjs). Two channels, offered alike: the stable release and the alpha.
  *
  *   RobboScratch3.0/latest.json        {channel, version, date, important, downloads, notes,
- *                                       packages: {windows|deb|rpm: {version, download}},
+ *                                       packages: {windows|macos|deb|rpm: {version, download}},
  *                                       releases: {<version>: {date, important, notes}}}
  *   RobboScratch3.0/alpha/latest.json  downloads are relative to the file: release/Linux/…, Linux/…
  *
@@ -68,7 +68,8 @@ export const isUpdateCheckSupported = () => {
     if (!req) return false;
     try {
         const platform = req('process').platform;
-        return platform === 'win32' || platform === 'linux';
+        // macOS: offers appear once latest.json has a `macos` package (DMG); until then nothing is offered
+        return platform === 'win32' || platform === 'linux' || platform === 'darwin';
     } catch (e) {
         return false;
     }
@@ -84,14 +85,16 @@ export const isUpdateCheckEnabled = () => readKey(ENABLED_KEY) !== '0';
 export const setUpdateCheckEnabled = enabled => writeKey(ENABLED_KEY, enabled ? '1' : '0');
 
 /**
- * Package type the update is downloaded as: Windows installer, or deb / rpm by the Linux distribution.
- * @returns {string} windows | deb | rpm
+ * Package type the update is downloaded as: Windows installer, macOS disk image, or deb / rpm by the Linux distribution.
+ * @returns {string} windows | macos | deb | rpm
  */
 export const packageKind = () => {
     const req = nwRequire();
     if (!req) return '';
     try {
-        if (req('process').platform === 'win32') return 'windows';
+        const platform = req('process').platform;
+        if (platform === 'win32') return 'windows';
+        if (platform === 'darwin') return 'macos';
         const fs = req('fs');
         if (fs.existsSync('/etc/debian_version')) return 'deb';
         if (fs.existsSync('/usr/bin/rpm') && !fs.existsSync('/usr/bin/dpkg')) return 'rpm';

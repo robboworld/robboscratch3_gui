@@ -22,7 +22,9 @@ export const normalizeNwPath = rawPath => {
     }
     if (/^file:\/\//i.test(normalized)) {
         try {
-            normalized = decodeURIComponent(normalized.replace(/^file:\/\/\/?/i, ''));
+            // keep the leading slash of a POSIX path: macOS NW.js passes opened files as file:///Users/…%20….sb3
+            // (argv and App "open"); file:///C:/… on Windows loses it below
+            normalized = decodeURIComponent(normalized.replace(/^file:\/\/(localhost)?/i, ''));
             if (/^\/[A-Za-z]:\//.test(normalized)) {
                 normalized = normalized.slice(1);
             }
