@@ -11,6 +11,7 @@
  *   linux       {groups, inDialout, ttys: [{path, accessible}], brlttyRunning, udevRule}
  *   macos       {ports: ['/dev/cu.*' without the system ones], usb: [{name, vid, pid, manufacturer}]}
  *   web         {serialApi, secureContext, robbolink, ports: [{usbVendorId, usbProductId}]}
+ *   crazyradio  desktop: {usbApi, devices: [{version, productName}] | null (lookup failed), error, opened}
  *   search      DCA.getDiagnosticsSnapshot()
  *   errors      {text, logPath} from the error journal
  *   problems    what could not be collected (shown in the report, never thrown)
@@ -327,11 +328,57 @@ const collectWeb = function () {
         .catch(() => result);
 };
 
+// --- Crazyradio (quadcopter dongle, desktop) -----------------------------------------------------
+
+const CRAZYRADIO_VENDOR_ID = 0x1915;
+const CRAZYRADIO_PRODUCT_ID = 0x7777;
+
+/**
+ * What Robbo Scratch itself sees of the dongle: chrome.usb lists only devices it may open (WinUSB on Windows).
+ * @param {?object} qca QuadcopterControlAPI
+ * @returns {Promise<object>} the crazyradio block of the snapshot
+ */
+const collectCrazyradio = function (qca) {
+    let opened = null;
+    try {
+        if (qca && typeof qca.isDongleAvailable === 'function') opened = qca.isDongleAvailable() === true;
+    } catch (e) {
+        // unknown
+    }
+    // NW.js keeps the Chrome Apps API on window.chrome
+    const chromeApi = typeof window !== 'undefined' ? window.chrome : null;
+    const usb = chromeApi && chromeApi.usb && typeof chromeApi.usb.getDevices === 'function' ? chromeApi.usb : null;
+    const result = {usbApi: Boolean(usb), devices: null, error: '', opened};
+    if (!usb) return Promise.resolve(result);
+    return new Promise(resolve => {
+        const timer = setTimeout(() => resolve(Object.assign(result, {error: 'chrome.usb.getDevices timed out'})),
+            COMMAND_TIMEOUT_MS);
+        try {
+            usb.getDevices({vendorId: CRAZYRADIO_VENDOR_ID, productId: CRAZYRADIO_PRODUCT_ID}, devices => {
+                clearTimeout(timer);
+                const lastError = chromeApi.runtime && chromeApi.runtime.lastError;
+                if (lastError) {
+                    resolve(Object.assign(result, {error: lastError.message || 'chrome.usb.getDevices failed'}));
+                    return;
+                }
+                resolve(Object.assign(result, {devices: asArray(devices).map(device => ({
+                    version: Number(device.version) || 0,
+                    productName: device.productName || ''
+                }))}));
+            });
+        } catch (error) {
+            clearTimeout(timer);
+            resolve(Object.assign(result, {error: (error && error.message) || 'chrome.usb.getDevices failed'}));
+        }
+    });
+};
+
 // --- Snapshot ------------------------------------------------------------------------------------
 
 /**
  * @param {object} options options
  * @param {?object} options.dca DeviceControlAPI (search journal)
+ * @param {?object} [options.qca] QuadcopterControlAPI (is the Crazyradio open)
  * @param {string} options.version app version shown in the report
  * @param {boolean} [options.quick] skip the slow Windows queries (PowerShell, pnputil) — for UI hints
  * @param {Promise<?object>} [options.windows] the Windows block collected earlier (collectWindowsSystem)
@@ -339,7 +386,7 @@ const collectWeb = function () {
  */
 const collectEnvironment = options => Promise.resolve().then(() => collect(options || {}));
 
-const collect = function ({dca, version, quick, windows: presetWindows}) {
+const collect = function ({dca, qca, version, quick, windows: presetWindows}) {
     const problems = [];
     const nodeProcess = nodeRequire('process');
     const runtime = nodeProcess ? 'desktop' : 'web';
@@ -367,6 +414,7 @@ const collect = function ({dca, version, quick, windows: presetWindows}) {
     let linuxPromise = Promise.resolve(null);
     let macosPromise = Promise.resolve(null);
     const webPromise = runtime === 'web' ? guard(collectWeb(), 'Web Serial') : Promise.resolve(null);
+    const crazyradioPromise = runtime === 'desktop' ? guard(collectCrazyradio(qca), 'Crazyradio') : Promise.resolve(null);
 
     if (platform === 'win32' && cp && fs && path) {
         const systemRoot = nodeProcess.env.SystemRoot || 'C:\\Windows';
@@ -379,8 +427,8 @@ const collect = function ({dca, version, quick, windows: presetWindows}) {
         macosPromise = guard(collectMacos(cp, fs), 'macOS devices');
     }
 
-    return Promise.all([systemPromise, installPromise, windowsPromise, linuxPromise, macosPromise, webPromise])
-        .then(([system, install, windows, linux, macos, web]) => ({
+    return Promise.all([systemPromise, installPromise, windowsPromise, linuxPromise, macosPromise, webPromise, crazyradioPromise])
+        .then(([system, install, windows, linux, macos, web, crazyradio]) => ({
             generatedAt: new Date().toISOString(),
             version: version || '',
             runtime,
@@ -396,6 +444,7 @@ const collect = function ({dca, version, quick, windows: presetWindows}) {
             linux,
             macos,
             web,
+            crazyradio,
             search,
             errors: {text: getErrorJournalText(), logPath: getErrorJournalFilePath()},
             problems

@@ -132,6 +132,34 @@ const webLines = web => [
     `Allowed ports: ${web.ports.length ? web.ports.map(info => `${formatValue(info.usbVendorId)}:${formatValue(info.usbProductId)}`).join(', ') : 'none'}`
 ];
 
+const hex4 = value => `0x${Number(value || 0).toString(16).padStart(4, '0')}`;
+
+/**
+ * The quadcopter dongle as Robbo Scratch sees it (Device Manager shows it in the Windows section).
+ * @param {object} radio crazyradio block of the snapshot
+ * @param {Array<object>} events whole search journal
+ * @returns {Array<string>} lines
+ */
+const crazyradioLines = function (radio, events) {
+    const lines = [`chrome.usb: ${yesNo(radio.usbApi)}`];
+    if (radio.error) {
+        lines.push(`Seen by the program: lookup failed (${radio.error})`);
+    } else if (radio.devices) {
+        lines.push(`Seen by the program: ${radio.devices.length ? radio.devices.map(device =>
+            `${device.productName || 'Crazyradio'} version=${hex4(device.version)}` +
+            ` (${device.version >= 0x0500 ? 'Crazyradio 2.0' : 'Crazyradio PA'})`).join(', ') : 'none'}`);
+    }
+    lines.push(`Open now: ${yesNo(radio.opened)}`);
+    const last = kind => events.filter(event => event.kind === kind).pop();
+    const start = last('copter_search_start');
+    const done = last('copter_search_done');
+    const open = last('radio_open');
+    lines.push(`Last copter search: ${start ? formatEvent(start) : 'not run since the start'}`);
+    if (done && start && done.t >= start.t) lines.push(`  result: ${formatEvent(done)}`);
+    if (open) lines.push(`Last open: ${formatEvent(open)}`);
+    return lines;
+};
+
 const portListLines = function (portList) {
     if (!portList) return ['No USB search yet.'];
     if (!portList.ports.length) return [`${formatTime(portList.t)} the system listed no serial ports`];
@@ -165,6 +193,10 @@ const formatReport = function (snapshot, findings, formatMessage) {
     if (snapshot.web) lines = lines.concat(section('BROWSER'), webLines(snapshot.web));
 
     const search = snapshot.search;
+    if (snapshot.crazyradio) {
+        lines = lines.concat(section('CRAZYRADIO (QUADCOPTER)'),
+            crazyradioLines(snapshot.crazyradio, (search && search.events) || []));
+    }
     lines = lines.concat(section('SERIAL PORTS (LAST SEARCH)'), portListLines(search && search.lastPortList));
     const events = (search && search.events) || [];
     lines = lines.concat(section(`DEVICE SEARCH JOURNAL (${events.length})`),

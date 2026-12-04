@@ -277,11 +277,11 @@ class RobboGui extends Component {
 //  return this.props.connectDropTarget(
 
   this.DCA =  this.props.vm.getDCA();
-  // the crash screen builds the support report without the Robbo GUI tree
-  registerSupportReportSource({dca: this.DCA, version: DISPLAY_VERSION});
   this.RCA =  this.props.vm.getRCA();
   this.LCA =  this.props.vm.getLCA();
   this.QCA =  this.props.vm.getQCA();
+  // the crash screen builds the support report without the Robbo GUI tree
+  registerSupportReportSource({dca: this.DCA, qca: this.QCA, version: DISPLAY_VERSION});
   this.OCA =  this.props.vm.getOCA();
   this.ACA =  this.props.vm.getACA();
 

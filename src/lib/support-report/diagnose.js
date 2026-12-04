@@ -67,6 +67,72 @@ const deviceLabel = device => device.name || `${SERIAL_VENDORS[String(device.vid
 
 const unique = list => list.filter((item, index) => list.indexOf(item) === index);
 
+const CRAZYRADIO_VENDOR = '1915';
+// radio_open steps after the dongle was found: it is there, but cannot be opened
+const RADIO_OPEN_FAILED_STEPS = ['open_device', 'claim_interface', 'timeout', 'get_devices'];
+
+/**
+ * Events of the last quadcopter search (QCA), or null when the copter was not searched since the start.
+ * @param {Array<object>} events whole journal
+ * @returns {?Array<object>} events from the last copter_search_start
+ */
+const lastCopterSearchEvents = function (events) {
+    let start = -1;
+    events.forEach((event, index) => {
+        if (event.kind === 'copter_search_start') start = index;
+    });
+    return start >= 0 ? events.slice(start) : null;
+};
+
+/**
+ * Quadcopter dongle findings (desktop): no driver, cannot be opened, not searched, no copter answered.
+ * @param {object} snapshot collected environment
+ * @param {Array<object>} allEvents whole journal
+ * @param {function} add adds a finding
+ */
+const diagnoseCrazyradio = function (snapshot, allEvents, add) {
+    const windows = snapshot.windows;
+    const radio = snapshot.crazyradio;
+    const windowsRadios = ((windows && windows.devices) || [])
+        .filter(device => String(device.vid || '').toUpperCase() === CRAZYRADIO_VENDOR);
+    const programRadios = radio && Array.isArray(radio.devices) ? radio.devices : null;
+
+    const noDriver = windowsRadios.filter(device => Number(device.errorCode) > 0);
+    if (noDriver.length) {
+        add('RS-RADIO-01', 'error', {devices: unique(noDriver.map(device => device.name || 'Crazyradio')).join(', ')});
+        return;
+    }
+
+    const search = lastCopterSearchEvents(allEvents);
+    const opens = (search || []).filter(event => event.kind === 'radio_open');
+    const opened = opens.some(event => event.data.ok === true);
+    const failedOpen = opens.filter(event => event.data.ok === false).pop();
+    const windowsSeesRadio = windowsRadios.length > 0;
+    let reason = '';
+    if (!opened && failedOpen && RADIO_OPEN_FAILED_STEPS.indexOf(failedOpen.data.step) !== -1) {
+        reason = [failedOpen.data.step, failedOpen.data.message].filter(Boolean).join(': ');
+    } else if (windowsSeesRadio && ((!opened && failedOpen && failedOpen.data.step === 'not_found') ||
+        (programRadios && programRadios.length === 0))) {
+        // Device Manager has it, the program does not: the driver is not WinUSB
+        reason = 'not visible to the program';
+    }
+    if (reason) {
+        add('RS-RADIO-02', 'error', {reason});
+        return;
+    }
+
+    const plugged = windowsSeesRadio || Boolean(programRadios && programRadios.length);
+    if (!search) {
+        if (plugged) add('RS-RADIO-03', 'warning');
+        return;
+    }
+    const done = search.filter(event => event.kind === 'copter_search_done').pop();
+    if (done && done.data.found === 'none' && !failedOpen && (opened || plugged)) {
+        const start = search[0].data || {};
+        add('RS-RADIO-04', 'warning', {group: typeof start.group === 'undefined' ? '-' : start.group});
+    }
+};
+
 /**
  * Driver lines the installer writes to install.log: «driver: <label> exit=<code> FAIL».
  * @param {string} installLog install.log text
@@ -143,6 +209,7 @@ const diagnose = function (snapshot) {
     if (failedDrivers.length) {
         add('RS-DRV-03', 'warning', {drivers: failedDrivers.join(', ')});
     }
+    if (isDesktop) diagnoseCrazyradio(snapshot, allEvents, add);
 
     // Opening the port failed
     const openErrors = events.filter(event => event.kind === 'port_open' && !event.data.ok &&
@@ -174,12 +241,17 @@ const diagnose = function (snapshot) {
     }
 
     // Nothing plugged in at all (only when no other finding explains the empty list)
-    const driverProblem = findings.some(finding => /^RS-(DRV|PORT|INST|LNX)-/.test(finding.code));
+    const driverProblem = findings.some(finding => /^RS-(DRV|PORT|INST|LNX|RADIO)-/.test(finding.code));
     const systemSeesNothing = platform === 'win32' ? (windows && Array.isArray(windows.devices) && devices.length === 0) :
         platform === 'linux' ? (linux && Array.isArray(linux.ttys) && linux.ttys.length === 0) :
             platform === 'darwin' ? (snapshot.macos && Array.isArray(snapshot.macos.ports) && snapshot.macos.ports.length === 0) :
                 true;
-    if (isDesktop && portList && acceptedPorts.length === 0 && !driverProblem && systemSeesNothing) {
+    const radioPlugged = (windows && (windows.devices || []).some(device =>
+        String(device.vid || '').toUpperCase() === CRAZYRADIO_VENDOR)) ||
+        (snapshot.macos && (snapshot.macos.usb || []).some(device =>
+            String(device.vid || '').toUpperCase() === CRAZYRADIO_VENDOR)) ||
+        Boolean(snapshot.crazyradio && snapshot.crazyradio.devices && snapshot.crazyradio.devices.length);
+    if (isDesktop && portList && acceptedPorts.length === 0 && !driverProblem && systemSeesNothing && !radioPlugged) {
         add('RS-DEV-03', 'warning');
     }
 
@@ -191,5 +263,6 @@ export {
     compareVersions,
     failedDriversFromInstallLog,
     lastSearchEvents,
+    lastCopterSearchEvents,
     SERIAL_VENDORS
 };
