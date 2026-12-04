@@ -2,10 +2,12 @@
  * Stable device fingerprint for license binding (Desktop NW.js preferred).
  * Hashed SHA-256 hex string; same machine => same value across restarts.
  *
- * Desktop: the OS machine id (Linux machine-id, Windows MachineGuid) plus host name. No MAC:
- * networkInterfaces() lists only interfaces with an address, so with the cable out or Wi-Fi off
- * the MAC would vanish and the licence would look bound to another computer. The host name keeps
- * cloned class images (same machine id) apart.
+ * Desktop: the OS machine id (Linux machine-id, Windows MachineGuid, macOS IOPlatformUUID) plus host
+ * name. No MAC: networkInterfaces() lists only interfaces with an address, so with the cable out or
+ * Wi-Fi off the MAC would vanish and the licence would look bound to another computer. The host name
+ * keeps cloned class images (same machine id) apart. macOS: no host name — it follows the network
+ * (DHCP, Bonjour renames «Mac.local» to «Mac-2.local» on a name clash), while IOPlatformUUID belongs
+ * to the Mac's hardware and is not copied with a disk image.
  */
 
 const LS_FP_CACHE = 'rs3_license_device_fingerprint';
@@ -58,6 +60,23 @@ function readWindowsMachineGuid () {
     return '';
 }
 
+function readMacPlatformUuid () {
+    try {
+        const cp = typeof window !== 'undefined' && window.__node_child_process__;
+        if (cp && typeof cp.execSync === 'function') {
+            const out = cp.execSync(
+                'ioreg -rd1 -c IOPlatformExpertDevice',
+                {encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore']}
+            );
+            const m = String(out).match(/"IOPlatformUUID"\s*=\s*"([^"]+)"/);
+            if (m && m[1]) {
+                return m[1].trim();
+            }
+        }
+    } catch (e) { /* ignore */ }
+    return '';
+}
+
 function firstNonInternalMac (osMod) {
     try {
         const ifaces = osMod.networkInterfaces && osMod.networkInterfaces();
@@ -77,7 +96,11 @@ function firstNonInternalMac (osMod) {
     return '';
 }
 
-function readMachineId () {
+function readMachineId (osMod) {
+    const platform = osMod.platform && osMod.platform();
+    if (platform === 'darwin') {
+        return readMacPlatformUuid();
+    }
     return readLinuxMachineId() || readWindowsMachineGuid();
 }
 
@@ -87,11 +110,13 @@ function readMachineId () {
  * @returns {?string} material to hash; without a machine id the MAC stands in for it
  */
 export function desktopMaterial (osMod, machineId) {
+    const platform = String(osMod.platform && osMod.platform() || '');
+    const hostname = platform === 'darwin' && machineId ? '' : String(osMod.hostname && osMod.hostname() || '');
     const parts = [
         'rs3-desktop-v2',
-        String(osMod.platform && osMod.platform() || ''),
+        platform,
         String(osMod.arch && osMod.arch() || ''),
-        String(osMod.hostname && osMod.hostname() || ''),
+        hostname,
         machineId || firstNonInternalMac(osMod)
     ].filter(Boolean);
     if (parts.length <= 1) {
@@ -106,7 +131,7 @@ function nodeOs () {
 
 function collectDesktopMaterial () {
     const osMod = nodeOs();
-    return osMod ? desktopMaterial(osMod, readMachineId()) : null;
+    return osMod ? desktopMaterial(osMod, readMachineId(osMod)) : null;
 }
 
 function collectWebMaterial () {

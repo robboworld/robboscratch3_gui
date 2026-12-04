@@ -37,4 +37,13 @@ describe('desktop fingerprint material', () => {
     test('no machine id: falls back to the MAC', () => {
         expect(desktopMaterial(online, '')).toBe('rs3-desktop-v2|linux|x64|class-pc-07|3c:7c:3f:aa:bb:cc');
     });
+
+    test('macOS: hardware UUID without the host name, which follows the network', () => {
+        const mac = Object.assign({}, onWifi, {platform: () => 'darwin', arch: () => 'arm64'});
+        const renamed = Object.assign({}, mac, {hostname: () => 'MacBook-Air-2.local'});
+        const material = desktopMaterial(mac, 'UUID-1');
+        expect(material).toBe('rs3-desktop-v2|darwin|arm64|UUID-1');
+        expect(desktopMaterial(renamed, 'UUID-1')).toBe(material);
+        expect(desktopMaterial(Object.assign({}, mac, {networkInterfaces: () => ({})}), 'UUID-1')).toBe(material);
+    });
 });
