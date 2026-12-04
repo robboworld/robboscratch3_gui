@@ -309,3 +309,13 @@ describe('formatReport', () => {
         expect(maskUserPaths('C:\\Users\\Пётр\\Desktop and /home/petr/x')).toBe('C:\\Users\\***\\Desktop and /home/***/x');
     });
 });
+
+describe('build id in the report', () => {
+    test('date, commit and repositories under the codes; «-» for a build without it', () => {
+        const build = {date: '2026-12-04', commit: '970283b', dirty: true,
+            repos: {RobboScratch: '970283b-dirty', robboscratch3_gui: '2d26b60'}};
+        const lines = formatReport(windowsSnapshot({build}), []).split('\r\n');
+        expect(lines[4]).toBe('Build: 2026-12-04 · 970283b-dirty (RobboScratch 970283b-dirty, robboscratch3_gui 2d26b60)');
+        expect(formatReport(windowsSnapshot({}), []).split('\r\n')[4]).toBe('Build: -');
+    });
+});

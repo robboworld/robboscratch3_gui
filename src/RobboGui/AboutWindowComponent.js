@@ -34,12 +34,13 @@ import {
 } from './actions/licenseActions';
 import {closeMessage} from './sensor-type-messages';
 import {WHATS_NEW_WINDOW_ID, hasUnreadWhatsNew, hasWhatsNew} from './reducers/whats_new';
+import {buildLabel} from '../lib/build-id';
 
 const COPY_FEEDBACK_TOKEN = 'copied';
 const COPY_BUTTON_FEEDBACK_KEY = 'copyButtonFeedback';
 const SUPPORT_URL = 'https://support.robbo.world/';
 
-const VERSION = 'Robbo Scratch v.3.140.0-alpha';
+const VERSION = 'Robbo Scratch v.3.140.0-alpha.1';
 export {VERSION};
 export const APP_VERSION = (VERSION.match(/v\.(.+)$/) || [])[1] || '';
 const BUILD_VERSION_SUFFIX = (typeof process !== 'undefined' &&
@@ -915,6 +916,14 @@ class AboutWindowComponent extends Component {
                   className={formStyles.version_label}
                 >
                   {DISPLAY_VERSION}
+                  {buildLabel() ? (
+                    <span
+                      id="about-window-build"
+                      className={styles.about_build}
+                    >
+                      {buildLabel()}
+                    </span>
+                  ) : null}
                 </div>
                 {updateIndicator}
               </div>

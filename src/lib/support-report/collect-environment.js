@@ -2,7 +2,8 @@
  * Collects what the support report needs, at the moment the user asks for it.
  *
  * Snapshot shape (every block may be null when it does not apply or could not be read):
- *   generatedAt, version, runtime ('desktop' | 'web'), platform (node platform or '')
+ *   generatedAt, version, build (lib/build-id.js: date, commit, repos — null when unknown),
+ *   runtime ('desktop' | 'web'), platform (node platform or '')
  *   system      getSystemInfoAsync() result; app: {execDir, nw, chromium}
  *   install     Windows: {state: installed | installed_elsewhere | copied, registeredDir, installLog,
  *               driversLog, hasDriversDir}; Linux/macOS: {state: 'unknown'}
@@ -17,6 +18,7 @@
  *   problems    what could not be collected (shown in the report, never thrown)
  */
 import {getSystemInfoAsync} from '../platform';
+import {BUILD_INFO} from '../build-id';
 import {getErrorJournalFilePath, getErrorJournalText} from '../error-journal';
 
 const COMMAND_TIMEOUT_MS = 8000;
@@ -431,6 +433,7 @@ const collect = function ({dca, qca, version, quick, windows: presetWindows}) {
         .then(([system, install, windows, linux, macos, web, crazyradio]) => ({
             generatedAt: new Date().toISOString(),
             version: version || '',
+            build: BUILD_INFO,
             runtime,
             platform,
             system,

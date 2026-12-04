@@ -3,6 +3,7 @@
  * then the raw sections (in English, for support). User names in paths are masked.
  */
 import {findingMessages, makeFormatter} from './messages';
+import {buildReportLine} from '../build-id';
 
 const SECTION_LINE = '='.repeat(64);
 
@@ -181,7 +182,8 @@ const formatReport = function (snapshot, findings, formatMessage) {
         'Robbo Scratch — support report',
         `Version: ${snapshot.version || '-'} (${snapshot.runtime}${snapshot.platform ? ` ${snapshot.platform}` : ''})`,
         `Created: ${snapshot.generatedAt}`,
-        `CODES: ${codes}`
+        `CODES: ${codes}`,
+        `Build: ${buildReportLine(snapshot.build)}`
     ];
 
     lines = lines.concat(section('SUMMARY'), summaryLines(findings, format));

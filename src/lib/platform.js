@@ -133,8 +133,9 @@ function normalizePlatformLabel(platform, userAgent) {
   const normalized = rawPlatform.toLowerCase();
 
   if (!normalized) return detectPlatformFromUserAgent(userAgent);
+  // before 'win': Node's 'darwin' contains it
+  if (normalized === 'darwin' || normalized.includes('mac')) return 'macOS';
   if (normalized.includes('win')) return 'Windows';
-  if (normalized.includes('mac')) return 'macOS';
   if (normalized.includes('iphone') || normalized.includes('ipad') || normalized.includes('ipod')) return 'iOS';
   if (normalized.includes('android')) return 'Android';
   if (normalized.includes('cros') || normalized.includes('chrome os')) return 'ChromeOS';
@@ -235,9 +236,21 @@ function formatArchitectureDisplay(architecture, bitness) {
   return '';
 }
 
+// macOS: os.release() is the Darwin kernel version, not the macOS one (sw_vers: 27.2)
+function getMacosVersionFromNode() {
+  try {
+    const cp = typeof window !== 'undefined' && window.__node_child_process__;
+    if (!cp || typeof cp.execSync !== 'function') return '';
+    return normalizeString(cp.execSync('sw_vers -productVersion', {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}));
+  } catch (_) {
+    return '';
+  }
+}
+
 function getLegacyDesktopSystemInfo() {
   const platform = normalizeString(node_process.platform);
-  const release = typeof node_os.release === 'function' ? normalizeString(node_os.release()) : '';
+  const kernelRelease = typeof node_os.release === 'function' ? normalizeString(node_os.release()) : '';
+  const release = (platform === 'darwin' && getMacosVersionFromNode()) || kernelRelease;
   const cpus = typeof node_os.cpus === 'function' ? node_os.cpus() : [];
   const cpuModel = cpus.length && cpus[0] && cpus[0].model ? String(cpus[0].model) : '';
   const platformLabel = normalizePlatformLabel(platform, '');
