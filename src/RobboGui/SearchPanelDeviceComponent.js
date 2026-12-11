@@ -48,6 +48,11 @@ const messages = defineMessages({
         description: 'Device row status: the USB cable of the device was pulled out; {gender} as in pill_connected',
         defaultMessage: '{gender, select, f {Disconnected} n {Disconnected} other {Disconnected}}'
     },
+    hint_lost_in_motion: {
+        id: 'gui.SearchPanelDeviceComponent.hint_lost_in_motion',
+        description: 'Device row hint (desktop): the device dropped out of USB while its motors were moving',
+        defaultMessage: 'The device disconnected while moving: USB may not give enough power. Plug it straight into the computer, without a hub, or lower the motor speed.'
+    },
     hint_disconnected: {
         id: 'gui.SearchPanelDeviceComponent.hint_disconnected',
         description: 'Device row hint (desktop): the USB cable was pulled out; the app finds the device again by itself',
@@ -1137,7 +1142,7 @@ class SearchPanelDeviceComponent extends Component {
         if (this._isUnplugged()) {
             view.tone = 'unknown';
             view.pill = intl.formatMessage(messages.pill_disconnected, {gender: this._deviceGender(shownId)});
-            view.hint = intl.formatMessage(messages.hint_disconnected);
+            view.hint = intl.formatMessage(this._isLostInMotion() ? messages.hint_lost_in_motion : messages.hint_disconnected);
             return view;
         }
         if (deviceState === 6) {
@@ -1153,6 +1158,7 @@ class SearchPanelDeviceComponent extends Component {
             }
             view.tone = 'ok';
             view.pill = intl.formatMessage(messages.pill_connected, {gender: this._deviceGender(deviceId)});
+            if (this._isLostInMotion()) view.hint = intl.formatMessage(messages.hint_lost_in_motion);
             return view;
         }
         if (deviceState === 7) {
@@ -1459,6 +1465,13 @@ class SearchPanelDeviceComponent extends Component {
             dca.isPortUnplugged(this.props.devicePort);
     }
 
+    /** The device dropped out of USB right after a motion command (DCA). */
+    _isLostInMotion() {
+        const dca = this.props.DCA;
+        return !this.props.isBluetooth && Boolean(dca) && typeof dca.isPortLostInMotion === 'function' &&
+            dca.isPortLostInMotion(this.props.devicePort);
+    }
+
     componentWillUnmount() {
         this._debugMounted = false;
         document.removeEventListener(FLASH_HOLD_END_EVENT, this._onFlashHoldEnd);
@@ -1612,6 +1625,13 @@ class SearchPanelDeviceComponent extends Component {
                     firmwareDiffers: {current: result.current_device_firmware, required: result.need_firmware}
                 });
             });
+            // the quiet search at start checks the firmware before the panel is open: the signal above is gone by now
+            const differs = typeof this.props.DCA.getFirmwareDiffers === 'function' &&
+                this.props.DCA.getFirmwareDiffers(this.props.devicePort);
+            if (differs) {
+                this.firmware_version_differs = true;
+                this.setState({firmwareDiffers: differs});
+            }
         }
 
         if (!this.props.isQuadcopter) {

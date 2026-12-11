@@ -286,6 +286,8 @@ class SearchPanelComponent extends Component {
 
     });
 
+    this.DCA.registerProgramStoppedByLinkLossCallback(() => showSearchPanel());
+
     this.DCA.registerDevicesStartSearchingCallback((searchOptions = {}) => {
       this._quadcopterAwaitingFirstSearchingEmit = shouldProbeQuadcopterOnDeviceSearch(this.QCA);
       // No Crazyradio plugged in: there is no copter to wait for
