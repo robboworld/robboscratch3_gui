@@ -368,6 +368,9 @@ class SearchPanelComponent extends Component {
     // session starts, so «searching» is never reported and only this tells that the search ended.
     if (this.QCA && typeof this.QCA.subscribeScanFinished === 'function') {
       this._unsubscribeCopterScan = this.QCA.subscribeScanFinished(() => {
+        // Ask again whether the dongle is plugged in: on macOS a Crazyradio plugged in before the start is not
+        // listed until the scan resets it (crazyradio.js), so the check at the start of the search said «no».
+        this._checkDonglePlugged();
         if (!this._quadcopterAwaitingFirstSearchingEmit) return;
         this._quadcopterAwaitingFirstSearchingEmit = false;
         this._refreshDeviceList();
@@ -382,7 +385,8 @@ class SearchPanelComponent extends Component {
           ? snap.dongleAvailable
           : (typeof this.QCA.isDongleAvailable === 'function' && this.QCA.isDongleAvailable());
         const searchingNow = snap.searching === true;
-        const panelSig = `${dongleNow}|${searchingNow}`;
+        const scanNow = typeof this.QCA.isQuadcopterScanActive === 'function' && this.QCA.isQuadcopterScanActive();
+        const panelSig = `${dongleNow}|${searchingNow}|${scanNow}`;
         if (panelSig === this._lastQuadcopterSearchPanelSig) {
           return;
         }
@@ -570,9 +574,10 @@ class SearchPanelComponent extends Component {
       typeof this.DCA.isBluetoothAdapterOff === 'function' && this.DCA.isBluetoothAdapterOff();
     const showBluetoothNotFound = supportsBluetoothSearchUi && bluetoothSearchEnabled && this.bluetooth_devices_state === "not_found";
     const shouldDelayNoDevicesMessage = bluetoothSearchEnabled && !this.bluetooth_search_finished;
-    const qcaSearchingNow = this.QCA &&
-      typeof this.QCA.isQuadcopterSearching === 'function' &&
-      this.QCA.isQuadcopterSearching() === true;
+    // a copter search the user started (group scan + connecting) counts as searching until it ends
+    const qcaSearchingNow = this.QCA && (
+      (typeof this.QCA.isQuadcopterSearching === 'function' && this.QCA.isQuadcopterSearching() === true) ||
+      (typeof this.QCA.isQuadcopterScanActive === 'function' && this.QCA.isQuadcopterScanActive() === true));
     const quadcopterProbePending = shouldProbeQuadcopterOnDeviceSearch(this.QCA) &&
       this._quadcopterAwaitingFirstSearchingEmit &&
       this.usb_search_finished &&

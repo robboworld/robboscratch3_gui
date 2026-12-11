@@ -1321,7 +1321,10 @@ class SearchPanelDeviceComponent extends Component {
             const dongleAvailable = typeof this.props.QCA.isDongleAvailable === 'function' &&
                 this.props.QCA.isDongleAvailable() === true;
             const effectiveConnected = connectedByQca || quadcopterConnected;
-            const effectiveSearching = dongleAvailable && (searchingByQca || quadcopterSearching);
+            // a search the user started is «searching» until it ends, even before the radio opened
+            const scanActive = typeof this.props.QCA.isQuadcopterScanActive === 'function' &&
+                this.props.QCA.isQuadcopterScanActive() === true;
+            const effectiveSearching = scanActive || (dongleAvailable && (searchingByQca || quadcopterSearching));
             if (this._quadcopterFirmwareFlashActive || quadcopterRowPhase === 'flashing' ||
                 quadcopterRowPhase === 'flashDone') {
                 if (quadcopterRowPhase === 'flashDone') {
