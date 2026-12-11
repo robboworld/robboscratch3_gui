@@ -2378,7 +2378,7 @@ class SearchPanelDeviceComponent extends Component {
                                     title={link.full}
                                 >
                                     {this._linkIcon(link.isBluetooth)}
-                                    {link.short}
+                                    <span className={styles.link_text}>{link.short}</span>
                                 </span>
                             ))}
                             {view.attempt ? <span className={styles.link_attempt}>{view.attempt}</span> : null}

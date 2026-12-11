@@ -233,7 +233,9 @@ const collectWindows = function (cp, systemRoot, problems) {
 const MACOS_SYSTEM_PORT = /^cu\.(Bluetooth-Incoming-Port|debug-console|wlan-debug|MALS|SOC)$/i;
 
 /**
- * USB devices from system_profiler (SPUSBDataType -json), flattened: hubs and their children.
+ * USB devices from system_profiler, flattened: hubs and their children.
+ * Older macOS fills SPUSBDataType (vendor_id, product_id, manufacturer); newer ones leave it empty
+ * and fill SPUSBHostDataType (USBDeviceKeyVendorID, USBDeviceKeyProductID, USBDeviceKeyVendorName).
  * @param {string} json system_profiler output
  * @returns {Array<{name, vid, pid, manufacturer}>} devices with a vendor id
  */
@@ -245,14 +247,21 @@ const parseMacUsb = function (json) {
     };
     const walk = items => (Array.isArray(items) ? items : []).forEach(item => {
         if (!item || typeof item !== 'object') return;
-        const vid = hex(item.vendor_id);
+        const vid = hex(item.vendor_id || item.USBDeviceKeyVendorID);
         if (vid) {
-            devices.push({name: item._name || '', vid, pid: hex(item.product_id), manufacturer: item.manufacturer || ''});
+            devices.push({
+                name: item._name || '',
+                vid,
+                pid: hex(item.product_id || item.USBDeviceKeyProductID),
+                manufacturer: item.manufacturer || item.USBDeviceKeyVendorName || ''
+            });
         }
         walk(item._items);
     });
     try {
-        walk((JSON.parse(json) || {}).SPUSBDataType);
+        const data = JSON.parse(json) || {};
+        walk(data.SPUSBDataType);
+        walk(data.SPUSBHostDataType);
     } catch (e) {
         // unreadable output: no devices
     }
@@ -268,7 +277,7 @@ const collectMacos = function (cp, fs) {
     } catch (e) {
         // /dev unreadable: the list stays empty
     }
-    return run(cp, '/usr/sbin/system_profiler', ['SPUSBDataType', '-json'])
+    return run(cp, '/usr/sbin/system_profiler', ['SPUSBDataType', 'SPUSBHostDataType', '-json'])
         .then(result => ({ports, usb: result.error ? null : parseMacUsb(result.stdout)}));
 };
 

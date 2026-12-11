@@ -200,11 +200,22 @@ button.row_head:focus-visible {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
+    /* a long port name (cu.usbserial-…) must not run under the status pill: the text is cut, the title has it all */
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
     padding: 0.0625rem 0.4375rem 0.0625rem 0.3125rem;
     border: 1px solid $row-line;
     border-radius: 999px;
     color: $row-text-soft;
     line-height: 1.3;
+    white-space: nowrap;
+}
+
+.link_text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
