@@ -165,6 +165,7 @@ const GUIComponent = props => {
         costumeLibraryVisible,
         costumesTabVisible,
         enableCommunity,
+        enableWhatsNew,
         intl,
         isCreating,
         isFullScreen,
@@ -537,7 +538,7 @@ const GUIComponent = props => {
                             </Box>
                         ) : null}
                         <Box className={styles.robboGuiOverlay}>
-                            <RobboGui vm={vm} />
+                            <RobboGui vm={vm} enableWhatsNew={enableWhatsNew} />
                         </Box>
                     </Box>
                 </Box>
@@ -575,6 +576,7 @@ GUIComponent.propTypes = {
     costumeLibraryVisible: PropTypes.bool,
     costumesTabVisible: PropTypes.bool,
     enableCommunity: PropTypes.bool,
+    enableWhatsNew: PropTypes.bool,
     intl: intlShape.isRequired,
     isCreating: PropTypes.bool,
     isFullScreen: PropTypes.bool,

@@ -119,7 +119,9 @@ class RobboGui extends Component {
       if (LICENSE_UI_ENABLED) {
         this.props.onHydrateLicense();
       }
-      this.props.onLoadWhatsNew();
+      if (this.props.enableWhatsNew) {
+        this.props.onLoadWhatsNew();
+      }
 
       if (this.props.vm) {
         const RCA = this.props.vm.getRCA();
@@ -356,7 +358,7 @@ class RobboGui extends Component {
 
     </div>
 
-         <NewDraggableWindowComponent
+         {this.props.enableWhatsNew && <NewDraggableWindowComponent
            draggableWindowId={WHATS_NEW_WINDOW_ID}
            centerOnCreate
            estimatedPopupSize={ROBBO_POPUP_SIZE_WHATS_NEW}
@@ -364,7 +366,7 @@ class RobboGui extends Component {
 
             <WhatsNewWindowComponent />
 
-         </NewDraggableWindowComponent>
+         </NewDraggableWindowComponent>}
 
          {LICENSE_UI_ENABLED ? <PremiumUpdateProgress /> : null}
          {LICENSE_UI_ENABLED ? <LicenseActivationFeedback /> : null}

@@ -119,8 +119,8 @@ export const setUpdateCheckThunk = enabled => dispatch => {
 };
 
 /**
- * Loads static/whats-new.json once at startup, then checks for newer versions. Missing file (web build,
- * dev server) or a broken one — the feature stays off silently.
+ * Loads static/whats-new.json once at editor startup, then checks for newer desktop versions.
+ * The feature stays off if the release data is missing or invalid.
  * @returns {function} thunk
  */
 export const loadWhatsNewThunk = () => (dispatch, getState) => {

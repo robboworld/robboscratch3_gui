@@ -6,6 +6,8 @@ import AppStateHOC from '../lib/app-state-hoc.jsx';
 import GUI from '../containers/gui.jsx';
 import HashParserHOC from '../lib/hash-parser-hoc.jsx';
 import log from '../lib/log.js';
+import {isDesktopWithBluetooth, isRobboAndroidAppContext} from '../lib/platform.js';
+import {CLOUD_PROJECT_URL_PARAMS, resolveLkBase} from '../lib/robbo-account/robboAccountConfig';
 
 const onClickLogo = () => {
     //window.location = 'https://scratch.mit.edu';
@@ -43,6 +45,16 @@ export default appTarget => {
     const backpackHostMatches = window.location.href.match(/[?&]backpack_host=([^&]*)&?/);
     const backpackHost = backpackHostMatches ? backpackHostMatches[1] : null;
 
+    // Only the standalone editor opts in. A project opened from the account can also open in a new tab.
+    const url = new URL(window.location.href);
+    const enableWhatsNew = isDesktopWithBluetooth() || (
+        window.self === window.top &&
+        !isRobboAndroidAppContext() &&
+        url.searchParams.get('embed') !== '1' &&
+        !CLOUD_PROJECT_URL_PARAMS.some(name => url.searchParams.has(name)) &&
+        url.origin !== new URL(resolveLkBase(), url).origin
+    );
+
     const scratchDesktopMatches = window.location.href.match(/[?&]isScratchDesktop=([^&]+)/);
     let simulateScratchDesktop;
     if (scratchDesktopMatches) {
@@ -67,6 +79,7 @@ export default appTarget => {
             <WrappedGui
                 canEditTitle
                 isScratchDesktop
+                enableWhatsNew={enableWhatsNew}
                 showTelemetryModal
                 canSave={false}
                 onTelemetryModalCancel={handleTelemetryModalCancel}
@@ -76,6 +89,7 @@ export default appTarget => {
             <WrappedGui
                 canEditTitle
                 backpackVisible
+                enableWhatsNew={enableWhatsNew}
                 showComingSoon
                 backpackHost={backpackHost}
                 canSave={false}
