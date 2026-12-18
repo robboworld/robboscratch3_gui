@@ -604,39 +604,11 @@ const laboratory  = function (isStage, targetId,isExternalSensorsActivated) {  /
       <label text="Stage selected: no laboratory blocks"></label>
       ` : `
 
-      <block type="lab_led_turn_on">
-          <value name="LED_NUMS">
-              <shadow type="led_nums"/>
-          </value>
+      <block type="lab_when_button"/>
+      <block type="lab_when_sensor">
+          <value name="LIMIT"><shadow type="math_number"><field name="NUM">60</field></shadow></value>
       </block>
-
-      <block type="lab_led_turn_off">
-          <value name="LED_NUMS">
-              <shadow type="led_nums"/>
-          </value>
-      </block>
-
-      <block type="lab_color_led_turn_on">
-          <value name="LED_COLORS">
-              <shadow type="led_colors"/>
-          </value>
-      </block>
-
-      <block type="lab_color_led_turn_off">
-          <value name="LED_COLORS">
-              <shadow type="led_colors"/>
-          </value>
-      </block>
-
-      <block type="lab_play_note">
-          <value name="LAB_NOTE">
-              <shadow type="math_number">
-                  <field name="NUM">48</field>
-              </shadow>
-          </value>
-      </block>
-
-
+      ${blockSeparator}
 
       <block type="lab_sensor">
           <value name="LAB_SENSOR">
@@ -662,7 +634,39 @@ const laboratory  = function (isStage, targetId,isExternalSensorsActivated) {  /
 
         }
 
-        ${blockSeparator}
+      ${blockSeparator}
+
+      <block type="lab_led_set">
+          <value name="STATE">
+              <shadow type="lab_digital_pins_states"/>
+          </value>
+          <value name="LED">
+              <shadow type="lab_led_target"/>
+          </value>
+      </block>
+
+      <block type="lab_led_pattern"/>
+
+      <block type="lab_show_level">
+          <value name="LEVEL"><shadow type="math_number"><field name="NUM">50</field></shadow></value>
+      </block>
+
+      ${blockSeparator}
+      <block type="lab_timed_note">
+          <value name="PITCH"><shadow type="lab_pitch"><field name="NOTE">60</field></shadow></value>
+          <value name="SECONDS"><shadow type="math_number"><field name="NUM">0.5</field></shadow></value>
+      </block>
+      <block type="lab_stop_sound"/>
+
+      <block type="lab_play_note">
+          <value name="LAB_NOTE">
+              <shadow type="math_number">
+                  <field name="NUM">48</field>
+              </shadow>
+          </value>
+      </block>
+
+      <label text="${ScratchBlocks.ScratchMsgs.translate('LAB_ELECTRONICS', 'Electronics')}"/>
 
         <block type="lab_analog_pin">
               <value name="LAB_ANALOG_PIN">

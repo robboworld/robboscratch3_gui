@@ -4,21 +4,21 @@ import { connect } from 'react-redux';
 import sharedStyles from './DevicePaletteShared.css';
 import formStyles from './RobboPaletteForm.css';
 import rowStyles from './DevicePaletteRows.css';
-import SensorDataBlockComponent from './SensorDataBlockComponent';
+import LaboratoryBoard from './LaboratoryBoard';
+import styles from './LaboratoryBoard.css';
+import {readLaboratory} from './laboratory-panel-source';
 import SensorComponent from './SensorComponent';
-import { getPaletteSensorValueNode, setPaletteSensorTextValue } from './sensor-palette-dom';
 import DevicePaletteStatus, {DevicePaletteStatusDot} from './DevicePaletteStatus';
-import {getDeviceLinkKind, isDeviceLinkLive} from './device-link-status';
-import {ActionLaboratoryGetDataStart} from './actions/sensor_actions';
 import {ActionTriggerDraggableWindow} from './actions/sensor_actions';
 import {ActionSetLCALocal}  from './actions/sensor_actions';
 
-import {defineMessages, intlShape, injectIntl, FormattedMessage} from 'react-intl';
+import {defineMessages, injectIntl} from 'react-intl';
 import {closeMessage} from './sensor-type-messages';
 
 
 
 const messages = defineMessages({
+  history: {id: 'gui.RobboGui.LaboratoryPalette.history', defaultMessage: 'Last 10 s'},
 
     button: {
         id: 'gui.RobboGui.LaboratoryPalette.button',
@@ -74,193 +74,53 @@ const messages = defineMessages({
 
 
 class LaboratoryPalleteComponent extends Component {
-
-
-
-  startGetDataLoop(){
-
-
-
-
-
+  constructor(props) {
+    super(props);
+    this.state = {sample: null, history: []};
+    this.tick = this.tick.bind(this);
   }
 
-
-  shouldComponentUpdate (nextProps, nextState) {
-      return (
-
-        this.props.draggable_window[2].isShowing !== false
-
-      );
+  componentDidMount() {
+    this.props.setLCALocal(this.props.LCA);
+    this.syncPolling();
   }
 
-  labGetData(){
+  componentDidUpdate(previous) {
+    if (previous.visible !== this.props.visible || previous.source !== this.props.source ||
+        previous.LCA !== this.props.LCA) this.syncPolling();
+  }
 
-    var sensors_values_field_list =   this.sensors_values_field_list;
+  componentWillUnmount() {
+    clearInterval(this.interval);
+  }
 
-    if (this.props.draggable_window[2].isShowing == true){
-
-        // No laboratory: show "---", not the API defaults.
-        if (!isDeviceLinkLive(getDeviceLinkKind(this.props.LCA, 'ConnectedLaboratories', false))) {
-          sensors_values_field_list.forEach(cell => setPaletteSensorTextValue(cell, '---'));
-          return;
-        }
-
-        let sensor_data;
-
-            for (let index = 0; index < 5; index++ ){
-
-
-
-          if (this.props.lab_special_sensors[index].sensor_active){
-
-
-            sensor_data = (this.props.LCA.islaboratoryButtonPressed(0,index + 1) == true)?this.props.intl.formatMessage(messages.true):this.props.intl.formatMessage(messages.false);
-
-            sensors_values_field_list[index].innerHTML = sensor_data;
-
-          }
-
-        }
-
-        //light
-        sensor_data = this.props.LCA.getSensorData("light");
-        sensors_values_field_list[5].innerHTML = sensor_data;
-
-
-        //sound
-        sensor_data = this.props.LCA.getSensorData("sound");
-        sensors_values_field_list[6].innerHTML = sensor_data;
-
-
-        //slider
-        sensor_data = this.props.LCA.getSensorData("slider");
-        sensors_values_field_list[7].innerHTML = sensor_data;
-
-
-          if (this.props.settings.is_lab_ext_enabled){
-
-
-            for (let index = 0; index < 2; index++){
-
-              if (this.props.lab_external_sensors[index].sensor_active){
-
-                  sensor_data = this.props.LCA.getSensorData("A"+index,this.props.lab_external_sensors[index].sensor_name);
-
-                  this.sensors_values_field_list[index + this.props.lab_special_sensors.length].innerHTML = sensor_data;
-
-              }
-
-            }
-
-
-            if (this.props.lab_external_sensors[2].sensor_active){
-
-                sensor_data = (this.props.LCA.labDigitalPinState(0,"D13") == true)?this.props.intl.formatMessage(messages.true):this.props.intl.formatMessage(messages.false);
-
-                this.sensors_values_field_list[this.props.lab_special_sensors.length + 2].innerHTML = sensor_data;
-            }
-
-          }
-
-
+  syncPolling() {
+    clearInterval(this.interval);
+    if (!this.props.visible) {
+      this.setState({sample: null, history: []});
+      return;
     }
-
-
-
-
+    this.tick();
+    this.interval = setInterval(this.tick, 100);
   }
 
-  labGetDataStart(){
-
-    this.sensors_values_field_list = [];
-    var sensor;
-
-
-
-
-    for (let index = 0; index < this.props.lab_special_sensors.length; index++ ){
-
-      sensor = document.getElementById(`${this.props.lab_special_sensors[index].sensor_device_name}_sensor-data-block-${this.props.lab_special_sensors[index].sensor_id}_type-${this.props.lab_special_sensors[index].sensor_type}`);
-
-      this.sensors_values_field_list[index] = getPaletteSensorValueNode(sensor);
-
-    }
-
-
-
-      if (this.getDataInterval) {
-        clearInterval(this.getDataInterval);
-      }
-
-      this.getDataInterval = setInterval(() => {
-
-          this.labGetData.call(this);
-
-      },100);
-
+  tick() {
+    const {source = readLaboratory, LCA, lab_external_sensors, external} = this.props;
+    const sample = source(LCA, external ? lab_external_sensors : []);
+    if (!sample && !this.state.sample) return;
+    const time = Date.now();
+    const history = sample && this.state.sample && sample.device === this.state.sample.device ?
+      this.state.history.filter(entry => time - entry.time < 10000) : [];
+    if (sample) history.push({time, data: sample});
+    this.setState({sample, history});
   }
-
-  componentWillUnmount () {
-    if (this.getDataInterval) {
-      clearInterval(this.getDataInterval);
-      this.getDataInterval = null;
-    }
-  }
-
-  componentDidUpdate(){
-
-    this.sensors_values_field_list = [];
-    var sensor;
-
-
-
-
-    for (let index = 0; index < this.props.lab_special_sensors.length; index++ ){
-
-      sensor = document.getElementById(`${this.props.lab_special_sensors[index].sensor_device_name}_sensor-data-block-${this.props.lab_special_sensors[index].sensor_id}_type-${this.props.lab_special_sensors[index].sensor_type}`);
-
-      this.sensors_values_field_list[index] = getPaletteSensorValueNode(sensor);
-
-    }
-
-      if (this.props.settings.is_lab_ext_enabled){
-
-        for (let index = 0; index < this.props.lab_external_sensors.length; index++ ){
-
-          sensor = document.getElementById(`${this.props.lab_external_sensors[index].sensor_device_name}_sensor-${this.props.lab_external_sensors[index].sensor_id}_type-${this.props.lab_external_sensors[index].sensor_type}`);
-
-          this.sensors_values_field_list[index + this.props.lab_special_sensors.length] = getPaletteSensorValueNode(sensor);
-
-        }
-
-      }
-
-
-  }
-
-  componentDidMount(){
-
-
-  //  this.props.startLaboratoryGetData(0,this.props.LCA);
-
-  this.props.setLCALocal(this.props.LCA);
-
-  this.labGetDataStart();
-
-  }
-
-  onThisWindowClose(){
-
-    this.props.onLaboratoryPaletteWindowClose(2);
-
-  }
-
 
   render() {
-
-
-
+    const {sample, history} = this.state;
+    const labels = {};
+    Object.keys(messages).forEach(key => {
+      labels[key] = this.props.intl.formatMessage(messages[key]);
+    });
     return (
 
 
@@ -281,7 +141,7 @@ class LaboratoryPalleteComponent extends Component {
                     className={sharedStyles.closeButton}
                     aria-label={this.props.intl.formatMessage(closeMessage)}
                     title={this.props.intl.formatMessage(closeMessage)}
-                    onClick={this.onThisWindowClose.bind(this)}
+                    onClick={this.props.onLaboratoryPaletteWindowClose}
                 />
             </div>
             <div className={classNames(sharedStyles.body, formStyles.palette_body)}>
@@ -289,192 +149,42 @@ class LaboratoryPalleteComponent extends Component {
                 api={this.props.LCA}
                 connectedKey="ConnectedLaboratories"
             />
-            <div className={rowStyles.palette_device_list}>
-            {
-
-
-              (() => {
-
-                let components = [];
-
-
-                                        this.props.lab_special_sensors.map((sensor, index) =>
-
-                                                    {
-
-                                                      let sensor_data = "";
-
-                                                      if (sensor.sensor_data == "false"){
-
-                                                        sensor_data = this.props.intl.formatMessage(messages.false)
-
-                                                      }else if (sensor.sensor_data == "true"){
-
-                                                          sensor_data = this.props.intl.formatMessage(messages.true)
-
-                                                      }else{
-
-                                                          sensor_data = sensor.sensor_data;
-
-                                                      }
-
-                                                        let field_text = "";
-
-                                                      if (index < 5){
-
-                                                          field_text = `${this.props.intl.formatMessage(messages.button)} ${index + 1}`;
-
-                                                      }
-
-                                                      switch (index) {
-                                                        case 5:
-
-                                                              field_text  = this.props.intl.formatMessage(messages.light);
-
-
-                                                          break;
-
-                                                          case 6:
-
-                                                                field_text  = this.props.intl.formatMessage(messages.sound);
-
-
-                                                            break;
-
-                                                          case 7:
-
-                                                                  field_text  = this.props.intl.formatMessage(messages.slider);
-
-
-                                                              break;
-
-                                                        default:
-
-                                                      }
-
-
-                                                  components.push(<SensorDataBlockComponent key={sensor.sensor_id} sensorId={sensor.sensor_id}
-                                                                      deviceName={sensor.sensor_device_name} sensorType={sensor.sensor_type}
-                                                                      sensorFieldText={field_text}  sensorName={sensor.sensor_name}
-                                                                      sensorData={sensor_data}  />
-
-
-                                                                  );
-
-
-
-                                                     }
-
-                                                                              );
-
-
-                                          if (this.props.settings.is_lab_ext_enabled){
-
-                                          this.props.lab_external_sensors.map((sensor, index) =>
-
-                                             {
-
-                                                  let field_text = "";
-
-                                               let sensorPictureUrl = `./static/robbo_assets/16/${sensor.sensor_device_name}_sensor_${sensor.sensor_name}.png`;
-
-
-                                               if (index < 2){
-
-                                                   field_text = `${this.props.intl.formatMessage(messages.analog)} ${index}`;
-
-                                               }
-
-                                               switch (index) {
-                                                 case 2:
-
-                                                       field_text  = this.props.intl.formatMessage(messages.digital);
-
-
-                                                   break;
-
-
-                                                 default:
-
-                                               }
-
-
-                                               components.push(<SensorComponent key={index} index={index} sensorId={sensor.sensor_id} isSensorVersionNew={sensor.is_sensor_version_new}
-                                                           sensorPictureUrl={sensorPictureUrl}
-                                                           deviceName={sensor.sensor_device_name} sensorType={sensor.sensor_type}
-                                                           sensorFieldText={field_text} sensorName={sensor.sensor_name}
-                                                           sensorData={sensor.sensor_data} />);
-
-
-
-                                             }
-
-                                                                              )
-
-                                                            }
-
-
-
-                return (
-
-                        components
-
-                        );
-                      }
-              )()
-
-
-
-
-
-            }
-            </div>
-            </div>
+            <LaboratoryBoard sample={sample} history={history} labels={labels}/>
+            {this.props.external && (
+              <div className={classNames(rowStyles.palette_device_list, styles.ports)}>
+                {this.props.lab_external_sensors.map((sensor, index) => {
+                  const value = sample && sample.external[index];
+                  const port = index === 2 ? 'D13' : 'A' + index;
+                  return (
+                    <SensorComponent
+                      key={port}
+                      index={index}
+                      sensorId={sensor.sensor_id}
+                      isSensorVersionNew={sensor.is_sensor_version_new}
+                      sensorPictureUrl={`./static/robbo_assets/16/lab_sensor_${sensor.sensor_name}.png`}
+                      deviceName={sensor.sensor_device_name}
+                      sensorType={sensor.sensor_type}
+                      sensorFieldText={port}
+                      sensorName={sensor.sensor_name}
+                      sensorData={typeof value === 'boolean' ? labels[String(value)] : value}
+                    />
+                  );
+                })}
+              </div>
+            )}
           </div>
-
+        </div>
     );
-
-
   }
-
-
 }
 
-
-const mapStateToProps =  state => ({
-
-
-  lab_external_sensors:state.scratchGui.lab_external_sensors,
-  lab_special_sensors:state.scratchGui.lab_special_sensors,
-  laboratories:state.scratchGui.laboratories,
-  settings:state.scratchGui.settings,
-  draggable_window:state.scratchGui.draggable_window
-
-  });
-
-const mapDispatchToProps = dispatch => ({
-
-  startLaboratoryGetData: (robot_number,LCA) => {
-
-      dispatch(ActionLaboratoryGetDataStart(robot_number,LCA));
-
-  },
-
-
-  onLaboratoryPaletteWindowClose: () => {
-
-      dispatch(ActionTriggerDraggableWindow(2));
-    },
-
-    setLCALocal: (LCA) => {
-
-          dispatch(ActionSetLCALocal(LCA));
-
-    }
-
+const mapStateToProps = state => ({
+  lab_external_sensors: state.scratchGui.lab_external_sensors,
+  external: state.scratchGui.settings.is_lab_ext_enabled,
+  visible: state.scratchGui.draggable_window[2].isShowing
 });
 
-export default injectIntl(connect(
-  mapStateToProps,
-  mapDispatchToProps
-)(LaboratoryPalleteComponent));
+export default injectIntl(connect(mapStateToProps, {
+  onLaboratoryPaletteWindowClose: () => ActionTriggerDraggableWindow(2),
+  setLCALocal: ActionSetLCALocal
+})(LaboratoryPalleteComponent));

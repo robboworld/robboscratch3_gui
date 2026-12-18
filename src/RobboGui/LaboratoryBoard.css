@@ -1,0 +1,28 @@
+.panel {
+    width: 310px;
+    max-width: calc(96vw - 42px);
+    font-variant-numeric: tabular-nums;
+}
+.board {
+    display: block;
+    width: 100%;
+    margin-bottom: 10px;
+    font: 600 12px Arial, sans-serif;
+}
+.board text { text-anchor: middle; }
+.offline { opacity: .52; filter: grayscale(1); }
+.channel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44% 34px;
+    align-items: center;
+    gap: 7px;
+    min-height: 41px;
+    font-size: 13px;
+}
+.channel + .channel { border-top: 1px solid #e6eced; }
+.channel strong { font-size: 16px; text-align: right; }
+.label { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
+.label svg { flex: 0 0 18px; }
+.graph { width: 100%; display: block; background: #f5f8fa; border-radius: 5px; }
+.legend { display: flex; justify-content: space-between; font-size: 11px; color: #647083; margin: 0 0 3px; }
+.ports { margin-top: 8px; }
