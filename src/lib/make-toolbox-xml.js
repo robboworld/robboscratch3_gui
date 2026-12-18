@@ -301,14 +301,9 @@ const newcat = function (isStage) {
             </value>
         </block>
 
-        <block type="newcat_go_sonic">
+        <block type="newcat_go_sonic_d9">
             <value name="SOSONIC">
                 <shadow type="sosonic"> </shadow>
-            </value>
-            <value name="PIN2">
-                <shadow type="math_number">
-                    <field name="NUM">0</field>
-                </shadow>
             </value>
         </block>
 
@@ -669,7 +664,9 @@ const laboratory  = function (isStage, targetId,isExternalSensorsActivated) {  /
 
             <block type="lab_digital_pin_set_pwm_value">
                 <value name="LAB_DIGITAL_PIN">
-                    <shadow type="lab_digital_pins_stack2"/>
+                    <shadow type="lab_digital_pins_stack2">
+                        <field name="LAB_DIGITAL_PINS_STACK2">D3</field>
+                    </shadow>
                 </value>
                 <value name="PWM_VALUE">
                     <shadow type="math_number">
