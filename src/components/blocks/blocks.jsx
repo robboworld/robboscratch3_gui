@@ -11,6 +11,8 @@ const BlocksComponent = props => {
         paletteCollapsed,
         paletteAnimating,
         paletteFlyoutWidth,
+        paletteMaxWidth,
+        onPaletteKeyDown,
         paletteResizing,
         paletteResizeDisabled,
         paletteToggleTitle,
@@ -34,29 +36,19 @@ const BlocksComponent = props => {
                 <div
                     role="separator"
                     aria-orientation="vertical"
-                    aria-hidden={paletteResizeDisabled}
+                    aria-disabled={paletteResizeDisabled}
+                    aria-label={paletteToggleTitle}
+                    aria-valuemin={0}
+                    aria-valuemax={paletteMaxWidth}
+                    aria-valuenow={paletteCollapsed ? 0 : Math.min(paletteFlyoutWidth, paletteMaxWidth)}
+                    tabIndex={0}
+                    onDoubleClick={onTogglePalette}
+                    onKeyDown={onPaletteKeyDown}
                     className={classNames(styles.paletteResizeHandle, {
                         [styles.paletteResizeHandleDisabled]: paletteResizeDisabled
                     })}
                     onPointerDown={paletteResizeDisabled ? null : onPaletteResizePointerDown}
                 />
-            ) : null}
-            {onTogglePalette ? (
-                <button
-                    type="button"
-                    className={classNames(styles.paletteToggle, {
-                        [styles.paletteToggleCollapsed]: paletteCollapsed
-                    })}
-                    aria-expanded={!paletteCollapsed}
-                    title={paletteToggleTitle}
-                    onMouseDown={event => event.preventDefault()}
-                    onClick={onTogglePalette}
-                >
-                    <span
-                        className={styles.paletteToggleIcon}
-                        aria-hidden="true"
-                    />
-                </button>
             ) : null}
         </Box>
     );
@@ -68,6 +60,8 @@ BlocksComponent.propTypes = {
     paletteCollapsed: PropTypes.bool,
     paletteAnimating: PropTypes.bool,
     paletteFlyoutWidth: PropTypes.number,
+    paletteMaxWidth: PropTypes.number,
+    onPaletteKeyDown: PropTypes.func,
     paletteResizing: PropTypes.bool,
     paletteResizeDisabled: PropTypes.bool,
     paletteToggleTitle: PropTypes.string,

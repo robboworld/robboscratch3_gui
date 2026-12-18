@@ -6,7 +6,8 @@ const SET_ROBBO_UI_HIDDEN = 'scratch-gui/layout-visibility/SET_ROBBO_UI_HIDDEN';
 const HYDRATE_LAYOUT_VISIBILITY = 'scratch-gui/layout-visibility/HYDRATE_LAYOUT_VISIBILITY';
 
 const BLOCKS_PALETTE_FLYOUT_WIDTH_MIN = 180;
-const BLOCKS_PALETTE_FLYOUT_WIDTH_MAX = 480;
+// The editor applies its own half-width limit after layout.
+const BLOCKS_PALETTE_FLYOUT_WIDTH_MAX = 8192;
 const BLOCKS_PALETTE_FLYOUT_WIDTH_DEFAULT = 250;
 
 const initialState = {

@@ -9,7 +9,6 @@
     */
     --blocks-category-width: 60px;
     --blocks-flyout-width: 250px;
-    --blocks-palette-toggle-width: 1.25rem;
     /* Blockly.Colours toolbox / flyout */
     --blocks-toolbox-bg: #ffffff;
     --blocks-flyout-bg: #f9f9f9;
@@ -178,6 +177,7 @@
     pointer-events: none !important;
 }
 
+.palette-resizing :global(.blocklyFlyoutScrollbar),
 .palette-animating :global(.blocklyFlyoutScrollbar) {
     display: none !important;
     visibility: hidden !important;
@@ -189,7 +189,7 @@
     top: 0;
     bottom: 0;
     z-index: 49;
-    width: 6px;
+    width: 12px;
     margin: 0;
     padding: 0;
     border: none;
@@ -204,183 +204,57 @@
 }
 
 [dir="ltr"] .palette-resize-handle {
-    left: calc(var(--blocks-category-width) + var(--blocks-flyout-width) - 3px);
+    left: calc(var(--blocks-category-width) + var(--blocks-flyout-width) - 6px);
     right: auto;
 }
 
 [dir="rtl"] .palette-resize-handle {
-    right: calc(var(--blocks-category-width) + var(--blocks-flyout-width) - 3px);
+    right: calc(var(--blocks-category-width) + var(--blocks-flyout-width) - 6px);
     left: auto;
 }
 
-.palette-toggle {
-    position: absolute;
-    top: 0;
-    z-index: 50;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--blocks-palette-toggle-width);
-    height: 3rem;
-    margin: 0;
-    padding: 0;
-    appearance: none;
-    -webkit-appearance: none;
-    border: none;
-    border-radius: 0;
-    background: var(--blocks-flyout-bg);
-    color: $motion-primary;
-    box-shadow: none;
-    outline: none;
-    -webkit-tap-highlight-color: transparent;
-    cursor: pointer;
-    transition:
-        left 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-        right 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-        background-color 0.2s ease;
-}
-
-/* Instant follow during flyout width drag or collapse/expand animation. */
-.palette-resizing .palette-toggle,
-.palette-animating .palette-toggle {
-    transition: background-color 0.2s ease;
-}
-
-.palette-toggle::before,
-.palette-toggle::after {
+.palette-resize-handle::before,
+.palette-resize-handle::after {
     content: '';
     position: absolute;
-    height: 1px;
-    background-color: $ui-black-transparent;
-    pointer-events: none;
-}
-
-.palette-toggle::before {
     top: 0;
-}
-
-.palette-toggle::after {
     bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 1px;
+    background: rgba(0, 0, 0, 0.13);
+    transition: background 120ms, width 120ms;
 }
 
-[dir="ltr"] .palette-toggle::before,
-[dir="ltr"] .palette-toggle::after {
-    left: 0;
-    right: 0;
+.palette-resize-handle::after {
+    height: 36px;
+    width: 4px;
+    margin: auto;
+    border-radius: 2px;
+    background: #a6afb7;
 }
 
-[dir="rtl"] .palette-toggle::before,
-[dir="rtl"] .palette-toggle::after {
-    left: 0;
-    right: 0;
-}
-
-[dir="ltr"] .palette-toggle {
-    left: calc(var(--blocks-category-width) + var(--blocks-flyout-width) + 1px);
-    right: auto;
-    border-right: 1px solid $ui-black-transparent;
-    border-radius: 0 $form-radius $form-radius 0;
-    background-color: var(--blocks-flyout-bg);
-    background-image: linear-gradient(var(--blocks-flyout-bg), var(--blocks-flyout-bg));
-    background-repeat: no-repeat;
-    background-size: 2px calc(100% - 1px);
-    background-position: 0 1px;
-}
-
-[dir="rtl"] .palette-toggle {
-    right: calc(var(--blocks-category-width) + var(--blocks-flyout-width) - 1px);
-    left: auto;
-    border-left: 1px solid $ui-black-transparent;
-    border-radius: $form-radius 0 0 $form-radius;
-    background-color: var(--blocks-flyout-bg);
-    background-image: linear-gradient(var(--blocks-flyout-bg), var(--blocks-flyout-bg));
-    background-repeat: no-repeat;
-    background-size: 2px calc(100% - 1px);
-    background-position: 100% 1px;
-}
-
-.palette-toggle-collapsed {
-    background: var(--blocks-toolbox-bg);
-}
-
-[dir="ltr"] .palette-toggle-collapsed {
-    background-color: var(--blocks-toolbox-bg);
-    background-image: linear-gradient(var(--blocks-toolbox-bg), var(--blocks-toolbox-bg));
-}
-
-[dir="rtl"] .palette-toggle-collapsed {
-    background-color: var(--blocks-toolbox-bg);
-    background-image: linear-gradient(var(--blocks-toolbox-bg), var(--blocks-toolbox-bg));
-}
-
-[dir="ltr"] .palette-toggle:focus,
-[dir="ltr"] .palette-toggle:focus-visible,
-[dir="ltr"] .palette-toggle:active {
-    border-right: 1px solid $ui-black-transparent;
-}
-
-[dir="rtl"] .palette-toggle:focus,
-[dir="rtl"] .palette-toggle:focus-visible,
-[dir="rtl"] .palette-toggle:active {
-    border-left: 1px solid $ui-black-transparent;
-}
-
-.palette-toggle:hover {
-    background-color: #e9eef2;
-}
-
-[dir="ltr"] .palette-toggle:hover {
-    background-image: linear-gradient(#e9eef2, #e9eef2);
-}
-
-[dir="rtl"] .palette-toggle:hover {
-    background-image: linear-gradient(#e9eef2, #e9eef2);
-}
-
-.palette-toggle:disabled {
-    cursor: wait;
-    opacity: 0.85;
-}
-
-.palette-toggle::-moz-focus-inner {
-    border: 0;
-    padding: 0;
-}
-
-.palette-toggle:focus,
-.palette-toggle:focus-visible,
-.palette-toggle:active {
+.palette-resize-handle:focus {
     outline: none;
-    box-shadow: none;
 }
 
-.palette-toggle-icon {
-    display: block;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-top: 2px solid currentColor;
-    border-right: 2px solid currentColor;
-    transition: transform 0.25s ease;
+.palette-resize-handle:hover::before,
+.palette-resize-handle:focus-visible::before,
+.palette-resizing .palette-resize-handle::before {
+    width: 2px;
+    background: #00a651;
 }
 
-[dir="ltr"] .palette-toggle-icon {
-    transform: rotate(-135deg);
-    margin-left: 0.125rem;
+.palette-resize-handle:hover::after,
+.palette-resize-handle:focus-visible::after,
+.palette-resizing .palette-resize-handle::after {
+    background: #008742;
 }
 
-[dir="rtl"] .palette-toggle-icon {
-    transform: rotate(45deg);
-    margin-right: 0.125rem;
-}
-
-[dir="ltr"] .palette-toggle-collapsed .palette-toggle-icon {
-    transform: rotate(45deg);
-    margin-left: 0;
-    margin-right: 0.125rem;
-}
-
-[dir="rtl"] .palette-toggle-collapsed .palette-toggle-icon {
-    transform: rotate(-135deg);
-    margin-right: 0;
-    margin-left: 0.125rem;
+@media (pointer: coarse) {
+    .palette-resize-handle {
+        padding: 0 5px;
+        box-sizing: content-box;
+        margin: 0 -5px;
+    }
 }

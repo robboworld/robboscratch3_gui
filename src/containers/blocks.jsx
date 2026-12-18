@@ -40,11 +40,12 @@ import {
     clampFlyoutWidth,
     setBlocksWorkspaceLayoutPending
 } from '../reducers/layout-visibility';
-import {getEventXY} from '../lib/touch-utils';
+const COLLAPSE_WIDTH = 120;
+const OPEN_DRAG_DISTANCE = 16;
 
 /** Category column width; flyout is separate (see toolbox.js / flyout_vertical.js). */
 const CATEGORY_MENU_WIDTH = 60;
-const PALETTE_ANIMATION_MS = 400;
+const PALETTE_ANIMATION_MS = 230;
 const DEFAULT_FLYOUT_WIDTH = BLOCKS_PALETTE_FLYOUT_WIDTH_DEFAULT;
 const WORKSPACE_LAYOUT_PENDING_TIMEOUT_MS = 5000;
 
@@ -111,6 +112,7 @@ class Blocks extends React.Component {
             'animateFlyoutSlide',
             'applyPaletteFlyoutWidth',
             'handlePaletteResizePointerDown',
+            'handlePaletteKeyDown',
             'setToolboxLayoutWidth',
             'compensateWorkspaceScrollForToolboxWidthChange',
             'setFlyoutScrollbarVisible',
@@ -173,7 +175,7 @@ class Blocks extends React.Component {
         if (this.props.paletteCollapsed) {
             const toolbox = this.workspace.toolbox_;
             const flyout = this.getToolboxFlyout();
-            const flyoutWidth = clampFlyoutWidth(this.props.blocksPaletteFlyoutWidth);
+            const flyoutWidth = this.paletteWidth(this.props.blocksPaletteFlyoutWidth);
             this._savedFlyoutWidth = flyoutWidth;
             this._savedToolboxWidth = CATEGORY_MENU_WIDTH + flyoutWidth;
             this._paletteCollapsed = true;
@@ -241,6 +243,16 @@ class Blocks extends React.Component {
         } else {
             this.applyPaletteFlyoutWidth(this.props.blocksPaletteFlyoutWidth);
         }
+        if (typeof ResizeObserver !== 'undefined' && this.blocks) {
+            this._paletteObserver = new ResizeObserver(() => {
+                if (!this.blocks.clientWidth || this._paletteResizing || this.state.paletteAnimating) return;
+                const max = this.paletteMaxWidth();
+                if (max !== this.state.paletteMaxWidth) this.setState({paletteMaxWidth: max});
+                const width = this.paletteWidth(this.props.blocksPaletteFlyoutWidth);
+                if (width !== this._savedFlyoutWidth) this.applyPaletteFlyoutWidth(width);
+            });
+            this._paletteObserver.observe(this.blocks);
+        }
         if (this.props.isShowingProject && this._pendingInitialWorkspaceCenter) {
             this.beginInitialWorkspaceLayout();
         }
@@ -265,6 +277,7 @@ class Blocks extends React.Component {
             this.props.blocksPaletteFlyoutWidth !== nextProps.blocksPaletteFlyoutWidth ||
             this.props.isBlocksWorkspaceLayoutPending !== nextProps.isBlocksWorkspaceLayoutPending ||
             this.state.paletteAnimating !== nextState.paletteAnimating ||
+            this.state.paletteMaxWidth !== nextState.paletteMaxWidth ||
             this.state.paletteResizing !== nextState.paletteResizing ||
             this.state.blocksLayoutPending !== nextState.blocksLayoutPending
         );
@@ -364,6 +377,8 @@ class Blocks extends React.Component {
         }
     }
     componentWillUnmount () {
+        if (this._stopPaletteDrag) this._stopPaletteDrag();
+        if (this._paletteObserver) this._paletteObserver.disconnect();
         this.detachVM();
         if (this._unsubscribeCopters) {
             this._unsubscribeCopters();
@@ -1038,7 +1053,7 @@ class Blocks extends React.Component {
         if (this._flyoutPositionPatched && this._originalFlyoutPosition) {
             flyout.position = this._originalFlyoutPosition;
         }
-        const flyoutWidth = clampFlyoutWidth(this.props.blocksPaletteFlyoutWidth);
+        const flyoutWidth = this.paletteWidth(this.props.blocksPaletteFlyoutWidth);
         this._savedFlyoutWidth = flyoutWidth;
         this._savedToolboxWidth = CATEGORY_MENU_WIDTH + flyoutWidth;
         flyout.DEFAULT_WIDTH = flyoutWidth;
@@ -1103,7 +1118,7 @@ class Blocks extends React.Component {
     }
     applyPaletteFlyoutWidth (flyoutWidth, options) {
         const fullSvgResize = !(options && options.fullSvgResize === false);
-        const width = clampFlyoutWidth(flyoutWidth);
+        const width = this.paletteWidth(flyoutWidth);
         const toolbox = this.workspace && this.workspace.toolbox_;
         const flyout = this.getToolboxFlyout();
         if (!toolbox || !flyout) {
@@ -1127,67 +1142,137 @@ class Blocks extends React.Component {
 
         return width;
     }
-    handlePaletteResizePointerDown (e) {
-        if (this.props.paletteCollapsed || this.state.paletteAnimating) {
-            return;
-        }
+    paletteMaxWidth () {
+        const available = this.blocks && this.blocks.clientWidth;
+        return available ? Math.max(180, Math.floor(available / 2)) : 480;
+    }
+    paletteWidth (width) {
+        return Math.min(this.paletteMaxWidth(), clampFlyoutWidth(width));
+    }
+    handlePaletteKeyDown (e) {
+        if (this.state.paletteAnimating || this._paletteResizing) return;
+        const direction = this.props.isRtl ? -1 : 1;
+        const step = {ArrowLeft: -direction, ArrowRight: direction}[e.key];
+        if (!step && e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
-        const handle = e.currentTarget;
-        if (handle.setPointerCapture) {
-            handle.setPointerCapture(e.pointerId);
+        e.stopPropagation();
+        if (!step || (this._paletteCollapsed && step > 0) ||
+            (step < 0 && this._savedFlyoutWidth <= 180 && !this._paletteCollapsed)) {
+            this.handleTogglePalette();
+        } else if (!this._paletteCollapsed) {
+            this.props.onSetBlocksPaletteFlyoutWidth(this.paletteWidth(this._savedFlyoutWidth + step * 20));
         }
-
+    }
+    handlePaletteResizePointerDown (e) {
+        if (e.button !== 0 || this._paletteResizing || this.state.paletteAnimating) return;
+        e.preventDefault();
+        const {currentTarget: handle, pointerId, clientX} = e;
+        const wasClosed = this._paletteCollapsed;
+        const initial = this.paletteWidth(this.props.blocksPaletteFlyoutWidth);
+        let width = wasClosed ? 0 : initial;
+        let moved = false;
+        let frame = null;
+        const maxWidth = this.paletteMaxWidth();
+        const flyout = this.getToolboxFlyout();
+        if (!flyout) return;
+        // Only change the SVG viewport while dragging. Blockly layout and workspace
+        // scroll compensation run once, when the final width is known.
+        const preview = value => {
+            if (this._paletteCollapsed) this.updatePaletteVisibility(false);
+            const pixels = Math.max(0, Math.min(maxWidth, Math.round(value)));
+            this.blocks.style.setProperty('--blocks-flyout-width', `${pixels}px`);
+            flyout.setBackgroundPath_(pixels, flyout.height_);
+            flyout.svgGroup_.setAttribute('width', pixels);
+            flyout.clipRect_.setAttribute('width', pixels);
+            if (this.props.isRtl) {
+                this.setFlyoutSlideTransform(flyout, this.blocks.clientWidth - CATEGORY_MENU_WIDTH - pixels, 0);
+            }
+        };
+        if (handle.setPointerCapture) handle.setPointerCapture(pointerId);
         this._paletteResizing = true;
-        this._paletteResizeStartX = getEventXY(e).x;
-        this._paletteResizeStartWidth = this._savedFlyoutWidth ||
-            clampFlyoutWidth(this.props.blocksPaletteFlyoutWidth);
         this.setState({paletteResizing: true});
+        const style = document.body.style;
+        const {cursor, userSelect} = style;
+        style.cursor = 'ew-resize';
+        style.userSelect = 'none';
 
-        const bodyStyle = document.body.style;
-        const prevCursor = bodyStyle.cursor;
-        const prevUserSelect = bodyStyle.userSelect;
-        bodyStyle.cursor = 'ew-resize';
-        bodyStyle.userSelect = 'none';
-
-        const onPointerMove = ev => {
-            const {x} = getEventXY(ev);
-            const dx = x - this._paletteResizeStartX;
-            const delta = this.props.isRtl ? -dx : dx;
-            this.applyPaletteFlyoutWidth(this._paletteResizeStartWidth + delta, {
-                fullSvgResize: false,
-                skipMetricsUpdate: true
-            });
-        };
-
-        const onPointerUp = ev => {
-            onPointerMove(ev);
-            if (handle.releasePointerCapture) {
-                try {
-                    handle.releasePointerCapture(e.pointerId);
-                } catch (releaseError) {
-                    // Pointer may already be released.
-                }
+        const move = ev => {
+            if (ev.pointerId !== pointerId) return;
+            const delta = (ev.clientX - clientX) * (this.props.isRtl ? -1 : 1);
+            if (!moved && (wasClosed ? delta < OPEN_DRAG_DISTANCE : Math.abs(delta) < 4)) return;
+            moved = true;
+            width = wasClosed ? delta : initial + delta;
+            if (frame === null) {
+                frame = requestAnimationFrame(() => {
+                    frame = null;
+                    preview(width);
+                });
             }
-            window.removeEventListener('pointermove', onPointerMove);
-            window.removeEventListener('pointerup', onPointerUp);
-            window.removeEventListener('pointercancel', onPointerUp);
-            bodyStyle.cursor = prevCursor;
-            bodyStyle.userSelect = prevUserSelect;
+        };
+        const stop = () => {
+            if (frame !== null) cancelAnimationFrame(frame);
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', finish);
+            window.removeEventListener('pointercancel', cancel);
+            window.removeEventListener('blur', cancel);
+            handle.removeEventListener('lostpointercapture', cancel);
+            if (handle.hasPointerCapture && handle.hasPointerCapture(pointerId)) {
+                handle.releasePointerCapture(pointerId);
+            }
+            style.cursor = cursor;
+            style.userSelect = userSelect;
             this._paletteResizing = false;
-            this.setState({paletteResizing: false});
-            this.ScratchBlocks.svgResize(this.workspace);
-            this.onWorkspaceMetricsChange();
-
-            const finalWidth = this._savedFlyoutWidth ||
-                clampFlyoutWidth(this.props.blocksPaletteFlyoutWidth);
-            if (this.props.onSetBlocksPaletteFlyoutWidth) {
-                this.props.onSetBlocksPaletteFlyoutWidth(finalWidth);
-            }
+            this._stopPaletteDrag = null;
         };
-
-        window.addEventListener('pointermove', onPointerMove);
-        window.addEventListener('pointerup', onPointerUp);
-        window.addEventListener('pointercancel', onPointerUp);
+        const finish = ev => {
+            if (ev.pointerId !== pointerId) return;
+            move(ev);
+            stop();
+            this.setState({paletteResizing: false});
+            if (!moved) return;
+            const close = wasClosed ? width < OPEN_DRAG_DISTANCE : width <= COLLAPSE_WIDTH;
+            const target = close ? 0 : this.paletteWidth(wasClosed && width <= COLLAPSE_WIDTH ? initial : width);
+            const commit = () => {
+                if (close) this.updatePaletteVisibility(true);
+                this.applyPaletteFlyoutWidth(close ? initial : target);
+                if (!close) this.props.onSetBlocksPaletteFlyoutWidth(target);
+                if (close !== wasClosed) this.props.onTogglePalette(close);
+                this.onWorkspaceMetricsChange();
+            };
+            const from = Math.max(0, Math.min(maxWidth, width));
+            preview(from);
+            if (Math.abs(target - from) < 1) {
+                commit();
+                return;
+            }
+            this.setPaletteAnimating(true);
+            const start = performance.now();
+            const settle = now => {
+                const t = Math.max(0, Math.min(1, (now - start) / 180));
+                preview(target + ((from - target) * Math.pow(1 - t, 3)));
+                if (t < 1) {
+                    this._flyoutAnimationFrame = requestAnimationFrame(settle);
+                } else {
+                    this._flyoutAnimationFrame = null;
+                    this.setPaletteAnimating(false);
+                    commit();
+                }
+            };
+            this._flyoutAnimationFrame = requestAnimationFrame(settle);
+        };
+        const cancel = ev => {
+            if (ev.pointerId !== undefined && ev.pointerId !== pointerId) return;
+            stop();
+            this.setState({paletteResizing: false});
+            this.updatePaletteVisibility(wasClosed);
+            this.applyPaletteFlyoutWidth(initial);
+        };
+        this._stopPaletteDrag = stop;
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', finish);
+        window.addEventListener('pointercancel', cancel);
+        window.addEventListener('blur', cancel);
+        handle.addEventListener('lostpointercapture', cancel);
     }
     updatePaletteVisibility (collapsed, options) {
         const toolbox = this.workspace && this.workspace.toolbox_;
@@ -1201,7 +1286,7 @@ class Blocks extends React.Component {
         this._paletteCollapsed = collapsed;
 
         if (this._savedToolboxWidth === undefined) {
-            const flyoutWidth = clampFlyoutWidth(this.props.blocksPaletteFlyoutWidth);
+            const flyoutWidth = this.paletteWidth(this.props.blocksPaletteFlyoutWidth);
             this._savedFlyoutWidth = flyoutWidth;
             this._savedToolboxWidth = CATEGORY_MENU_WIDTH + flyoutWidth;
         }
@@ -1361,7 +1446,7 @@ class Blocks extends React.Component {
             }
         }
 
-        const flyoutWidth = clampFlyoutWidth(this.props.blocksPaletteFlyoutWidth);
+        const flyoutWidth = this.paletteWidth(this.props.blocksPaletteFlyoutWidth);
         this._savedFlyoutWidth = flyoutWidth;
         this._savedToolboxWidth = CATEGORY_MENU_WIDTH + flyoutWidth;
         flyout.DEFAULT_WIDTH = flyoutWidth;
@@ -1435,7 +1520,7 @@ class Blocks extends React.Component {
     }
     restorePaletteFlyoutLayout (toolbox, flyout) {
         const restoredWidth = this._savedFlyoutWidth ||
-            clampFlyoutWidth(this.props.blocksPaletteFlyoutWidth);
+            this.paletteWidth(this.props.blocksPaletteFlyoutWidth);
         this._savedFlyoutWidth = restoredWidth;
         this._savedToolboxWidth = CATEGORY_MENU_WIDTH + restoredWidth;
         this.setToolboxLayoutWidth(toolbox, this._savedToolboxWidth);
@@ -1463,7 +1548,7 @@ class Blocks extends React.Component {
     }
     preparePaletteForExpandAnimation (toolbox, flyout) {
         if (this._savedToolboxWidth === undefined) {
-            const flyoutWidth = clampFlyoutWidth(this.props.blocksPaletteFlyoutWidth);
+            const flyoutWidth = this.paletteWidth(this.props.blocksPaletteFlyoutWidth);
             this._savedFlyoutWidth = flyoutWidth;
             this._savedToolboxWidth = CATEGORY_MENU_WIDTH + flyoutWidth;
         }
@@ -1650,7 +1735,10 @@ class Blocks extends React.Component {
                     paletteCollapsed={paletteCollapsed}
                     paletteAnimating={this.state.paletteAnimating}
                     paletteResizing={this.state.paletteResizing}
-                    paletteResizeDisabled={paletteCollapsed || this.state.paletteAnimating}
+                    paletteResizeDisabled={this.state.paletteAnimating}
+                    paletteFlyoutWidth={blocksPaletteFlyoutWidth}
+                    paletteMaxWidth={this.state.paletteMaxWidth || this.paletteMaxWidth()}
+                    onPaletteKeyDown={this.handlePaletteKeyDown}
                     paletteToggleTitle={paletteToggleTitle}
                     onTogglePalette={this.handleTogglePalette}
                     onPaletteResizePointerDown={this.handlePaletteResizePointerDown}
