@@ -162,6 +162,23 @@ describe('Working with the blocks', () => {
         await expect(logs).toEqual([]);
     });
 
+    test('My Blocks updates after reloading the same sprite workspace', async () => {
+        await loadUri(uri);
+        await clickBlocksCategory('My Blocks');
+        await driver.executeScript('window.__RS3_VM__.refreshWorkspace()');
+
+        const modifier = process.platform === 'darwin' ? Key.COMMAND : Key.CONTROL;
+        const flyout = '//*[contains(@class, "blocklyFlyout")]';
+        for (const name of ['ProbeOne', 'ProbeTwo']) {
+            await clickText('Make a Block');
+            const input = await findByXpath('//input[contains(@class, "blocklyHtmlInput")]');
+            await input.sendKeys(Key.chord(modifier, 'a'), name);
+            await clickText('OK', scope.modal);
+            const call = await findByXpath(`${flyout}//*[text()="${name}"]`);
+            expect(await call.isDisplayed()).toBe(true);
+        }
+    });
+
     test('Adding an extension', async () => {
         await loadUri(uri);
         await clickXpath('//button[@title="Add Extension"]');

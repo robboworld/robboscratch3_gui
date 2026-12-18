@@ -215,9 +215,8 @@ class Blocks extends React.Component {
         // the xml can change while e.g. on the costumes tab.
         this._renderedToolboxXML = this.props.toolboxXML;
 
-        // we actually never want the workspace to enable "refresh toolbox" - this basically re-renders the
-        // entire toolbox every time we reset the workspace.  We call updateToolbox as a part of
-        // componentDidUpdate so the toolbox will still correctly be updated
+        // Defer refresh during XML import. updateToolbox or onWorkspaceUpdate
+        // re-enables it once the new workspace is ready.
         this.setToolboxRefreshEnabled = this.workspace.setToolboxRefreshEnabled.bind(this.workspace);
         this.workspace.setToolboxRefreshEnabled = () => {
             this.setToolboxRefreshEnabled(false);
@@ -672,6 +671,13 @@ class Blocks extends React.Component {
             log.error(error);
         }
         this.workspace.addChangeListener(this.props.vm.blockListener);
+
+        // Reloading the same target can leave the toolbox XML unchanged.
+        // No updateToolbox will run in that case, but dynamic categories
+        // such as My Blocks still depend on the newly loaded workspace.
+        if (this.props.isVisible && toolboxXML === this._renderedToolboxXML && !this.toolboxUpdateTimeout) {
+            this.setToolboxRefreshEnabled(true);
+        }
 
         if (savedMetrics) {
             const {scrollX, scrollY, scale} = savedMetrics;
