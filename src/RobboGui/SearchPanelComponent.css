@@ -136,3 +136,59 @@
     border-radius: $form-radius;
 }
 
+
+.pair_add,
+.pair_box {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.625rem 1rem;
+    border: 0;
+    border-bottom: 1px solid rgba(87, 94, 117, 0.15);
+    background: white;
+    font: inherit;
+    text-align: start;
+}
+
+.pair_add,
+.pair_box button {
+    color: #0067bc;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.pair_box button {
+    border: 0;
+    background: transparent;
+    font: inherit;
+    padding: 0.375rem 0;
+}
+
+.pair_robot,
+.pair_actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 0.5rem;
+    margin-top: 0.375rem;
+}
+
+.pair_robot bdi {
+    font-size: 0.8125rem;
+    font-family: monospace;
+}
+
+.pair_add:hover,
+.pair_robot:hover {
+    background: #eaf5ff;
+}
+
+.pair_actions {
+    justify-content: flex-end;
+    gap: 1rem;
+}
+
+.pair_actions button:hover {
+    text-decoration: underline;
+}

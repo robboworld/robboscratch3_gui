@@ -342,7 +342,12 @@ class GUI extends React.Component {
             save = Promise.resolve();
         }
         const timeout = new Promise(resolve => setTimeout(resolve, NW_CLOSE_SAVE_TIMEOUT_MS));
-        Promise.race([save, timeout]).then(closeNow, closeNow);
+        // Release this instance's Bluetooth sockets alongside autosave, within the same deadline.
+        const release = Promise.resolve().then(() => {
+            const dca = this.props.vm.getDCA && this.props.vm.getDCA();
+            if (dca && dca.closeBluetoothDevices) return dca.closeBluetoothDevices();
+        }).catch(() => {});
+        Promise.race([Promise.all([save.catch(() => {}), release]), timeout]).then(closeNow, closeNow);
     }
     getSnapshotMetadata () {
         return {

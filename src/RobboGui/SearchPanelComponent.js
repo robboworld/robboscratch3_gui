@@ -60,6 +60,16 @@ const messages = defineMessages({
     description: 'Empty Devices panel: Bluetooth robots are not searched (the switch in the panel header is off)',
     defaultMessage: 'Bluetooth robot? Its search is off: press the Bluetooth button above.'
   },
+  pair_add: {id: 'gui.SearchPanel.pair_add', defaultMessage: 'Add a Bluetooth robot'},
+  pair_scanning: {id: 'gui.SearchPanel.pair_scanning', defaultMessage: 'Searching for new robots…'},
+  pair_list: {id: 'gui.SearchPanel.pair_list', defaultMessage: 'Choose a robot to pair'},
+  pair_empty: {id: 'gui.SearchPanel.pair_empty', defaultMessage: 'No new robots found. Turn on the robot and make it discoverable.'},
+  pair_pairing: {id: 'gui.SearchPanel.pair_pairing', defaultMessage: 'Confirm pairing with {name} in the system dialog.'},
+  pair_mac: {id: 'gui.SearchPanel.pair_mac', defaultMessage: 'Select {name} in Bluetooth settings and confirm pairing.'},
+  pair_paired: {id: 'gui.SearchPanel.pair_paired', defaultMessage: 'Paired with {name}.'},
+  pair_error: {id: 'gui.SearchPanel.pair_error', defaultMessage: 'Could not pair. Check Bluetooth and try again or pair in system settings.'},
+  pair_close: {id: 'gui.SearchPanel.pair_close', defaultMessage: 'Close'},
+  pair_retry: {id: 'gui.SearchPanel.pair_retry', defaultMessage: 'Scan again'},
   bluetooth_search_label: {
     id: 'gui.SearchPanel.bluetooth_search_label',
     description: 'Devices panel header switch (screen readers): search robots over Bluetooth',
@@ -146,6 +156,7 @@ class SearchPanelComponent extends Component {
     super();
     this.state = {
       devices: [],
+      pairing: null,
       /** Bumps when instance fields used in render change without device list updates */
       uiRev: 0,
       popupZIndex: ROBBO_POPUP_Z_INDEX_BASE,
@@ -232,6 +243,7 @@ class SearchPanelComponent extends Component {
       window.removeEventListener('resize', this._handleWindowResize);
       this._resizeListenerAttached = false;
     }
+    this.closePairing();
     this.setState({isShowing: false});
   }
 
@@ -445,11 +457,56 @@ class SearchPanelComponent extends Component {
     }
   }
 
+  closePairing() {
+    if (this._pairing) this._pairing.close();
+    this._pairing = null;
+    this.setState({pairing: null});
+  }
+
+  startPairing() {
+    this.closePairing();
+    this._pairing = this.DCA.startRobotPairing(pairing => {
+      if (this._isMounted) this.setState({pairing});
+    });
+  }
+
+  renderPairing() {
+    const {pairing} = this.state;
+    const label = key => this.props.intl.formatMessage(messages[`pair_${key}`],
+      {name: pairing && pairing.selected ? pairing.selected.name : ''});
+    if (!pairing) return (
+      <button type="button" className={styles.pair_add} onClick={() => this.startPairing()}>
+        <span aria-hidden="true">＋ </span>{label('add')}
+      </button>
+    );
+    const {phase, robots, selected} = pairing;
+    const message = phase === 'list' && robots.length === 0 ? 'empty' :
+      phase === 'pairing' && node_process.platform === 'darwin' ? 'mac' : phase;
+    return (
+      <div className={styles.pair_box}>
+        <div role="status">{label(message)}</div>
+        {!selected && phase !== 'error' && robots.map(robot => (
+          <button type="button" key={robot.address} className={styles.pair_robot}
+              onClick={() => this._pairing.choose(robot.address)}>
+            <strong>{robot.name}</strong><bdi>{robot.address}</bdi>
+          </button>
+        ))}
+        <div className={styles.pair_actions}>
+          {phase === 'error' || phase === 'list' ? (
+            <button type="button" onClick={() => this.startPairing()}>{label('retry')}</button>
+          ) : null}
+          <button type="button" onClick={() => this.closePairing()}>{label('close')}</button>
+        </div>
+      </div>
+    );
+  }
+
   /**
    * The header switch: Bluetooth robots are searched or not. On: the Bluetooth search runs now (USB devices stay as
    * they are). Off: robots that are not connected leave the list. Kept in settings.json.
    */
   toggleBluetoothSearch () {
+    this.closePairing();
     const enabled = !this.DCA.isBluetoothSearchEnabled();
     this.DCA.setBluetoothSearchEnabled(enabled);
     updateSettingsInStorage({bluetooth_search_enabled: enabled});
@@ -540,6 +597,7 @@ class SearchPanelComponent extends Component {
   }
 
   componentWillUnmount() {
+    if (this._pairing) this._pairing.close();
     this._isMounted = false;
     if (this._unregisterEscape) this._unregisterEscape();
     if (this._unsubscribeCopterScan) this._unsubscribeCopterScan();
@@ -661,6 +719,8 @@ class SearchPanelComponent extends Component {
           </div>
           <div id="SearchPanelComponent-body" className={styles.search_panel_body}>
 
+            {bluetoothSwitch && bluetoothSearchEnabled && !bluetoothOff && this.state.isShowing ?
+              this.renderPairing() : null}
             <div id="SearchPanelComponent-devices-list">
 
               {
@@ -697,7 +757,7 @@ class SearchPanelComponent extends Component {
               }
 
               {
-                showDevicesNotFound ? (
+                showDevicesNotFound && !this.state.pairing ? (
                   <SearchPanelStatusBlock
                       variant="empty"
                       title={this.props.intl.formatMessage(messages.devices_not_found)}
