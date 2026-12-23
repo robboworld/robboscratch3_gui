@@ -247,6 +247,14 @@ function getMacosVersionFromNode() {
   }
 }
 
+// Windows 10 and 11 both report NT 10.0. Client builds start at 10240 and 22000.
+function windowsLabel(release, fallback) {
+  const match = /^10\.0\.(\d+)(?:\.\d+)?$/.exec(release);
+  if (!match || /server/i.test(fallback) || Number(match[1]) < 10240) return fallback;
+  const version = Number(match[1]) >= 22000 ? 11 : 10;
+  return `Windows ${version} (${release})`;
+}
+
 function getLegacyDesktopSystemInfo() {
   const platform = normalizeString(node_process.platform);
   const kernelRelease = typeof node_os.release === 'function' ? normalizeString(node_os.release()) : '';
@@ -255,7 +263,11 @@ function getLegacyDesktopSystemInfo() {
   const cpuModel = cpus.length && cpus[0] && cpus[0].model ? String(cpus[0].model) : '';
   const platformLabel = normalizePlatformLabel(platform, '');
   const linuxPrettyName = getLinuxPrettyNameFromNode();
-  const osLabel = linuxPrettyName || [platformLabel, release].filter(Boolean).join(' ').trim();
+  let osLabel = linuxPrettyName || [platformLabel, release].filter(Boolean).join(' ').trim();
+  if (platform === 'win32') {
+    const product = typeof node_os.version === 'function' ? node_os.version() : '';
+    osLabel = /server/i.test(product) ? product : windowsLabel(release, osLabel);
+  }
 
   return {
     ...EMPTY_SYSTEM_INFO,
@@ -320,7 +332,9 @@ function getSystemInfoAsync() {
           arch: formatArchitectureDisplay(info.arch),
           release: info.release != null ? String(info.release) : '',
           cpuModel: info.cpuModel != null ? String(info.cpuModel) : '',
-          osLabel: info.osLabel != null ? String(info.osLabel) : '',
+          osLabel: info.platform === 'win32'
+            ? windowsLabel(info.release, String(info.osLabel || ''))
+            : String(info.osLabel || ''),
           browser: '',
           logicalCores: ''
         };
