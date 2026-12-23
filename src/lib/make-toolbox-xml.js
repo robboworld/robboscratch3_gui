@@ -238,30 +238,6 @@ const newcat = function (isStage) {
             </value>
         </block>
 
-        <block type="newcat_rgb_pins">
-            <value name="RED_PIN">
-                <shadow type="pwm_pins"><field name="PWM_PINS">3</field></shadow>
-            </value>
-            <value name="GREEN_PIN">
-                <shadow type="pwm_pins"><field name="PWM_PINS">5</field></shadow>
-            </value>
-            <value name="BLUE_PIN">
-                <shadow type="pwm_pins"><field name="PWM_PINS">6</field></shadow>
-            </value>
-        </block>
-
-        <block type="newcat_rgb_color">
-            <value name="RED">
-                <shadow type="math_number"><field name="NUM">255</field></shadow>
-            </value>
-            <value name="GREEN">
-                <shadow type="math_number"><field name="NUM">0</field></shadow>
-            </value>
-            <value name="BLUE">
-                <shadow type="math_number"><field name="NUM">0</field></shadow>
-            </value>
-        </block>
-
         <block type="newcat_set_pult">
             <value name="NUM">
               <shadow type="math_number">
