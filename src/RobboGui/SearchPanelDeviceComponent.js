@@ -618,8 +618,6 @@ class SearchPanelDeviceComponent extends Component {
             quadcopterRowPhase: 'idle'
         };
 
-        this.deviceId = -1;
-
         this.firmware_version_differs = false;
         this.flashSessionActive = false;
         this.flashSessionId = 0;
@@ -849,7 +847,7 @@ class SearchPanelDeviceComponent extends Component {
             ts: new Date().toISOString(),
             sessionId,
             port: this.props && this.props.devicePort ? this.props.devicePort : '-',
-            deviceId: this.deviceId,
+            deviceId: this.state.deviceId,
             stage: this.flashStage,
             source,
             status
@@ -1875,7 +1873,6 @@ class SearchPanelDeviceComponent extends Component {
             }
         }
 
-        this.deviceId = deviceId;
         if (state === 10) {
             console.warn('[FLASH_ICON] onStatusChange: received state=10 FLASHING for port=' + this.props.devicePort);
         }
@@ -1982,7 +1979,7 @@ class SearchPanelDeviceComponent extends Component {
     }
 
     retryFlash() {
-        const [mode, opts] = this._lastFlashArgs || [this.deviceId === 5 ? 'auto' : undefined, {}];
+        const [mode, opts] = this._lastFlashArgs || [this.state.deviceId === 5 ? 'auto' : undefined, {}];
         this.flashDevice(mode, opts);
     }
 
@@ -1992,17 +1989,19 @@ class SearchPanelDeviceComponent extends Component {
     }
 
 
-    _buildFlashConfig(ottoFlashMode, identify) {
+    // A row opened after discovery gets its ID from syncStateFromDevice, even without a status event.
+    _buildFlashConfig(ottoFlashMode, identify, deviceId = this.state.deviceId) {
         const config = { device: {} };
-        config.device.device_id = identify ? -1 : this.deviceId;
+        config.device.device_id = identify ? -1 : deviceId;
         const firmwareSettings = getFirmwareSettingsFromRuntime(this.props.VM && this.props.VM.runtime ? this.props.VM.runtime : null);
         config.device.detect_timeout_ms = firmwareSettings.detect_timeout_ms;
         config.device.block_transmit_delay = firmwareSettings.block_transmit_delay;
         // Unknown device the search gave up on (TIMEOUT): the flasher skips asking it once more (~3 s)
         // «Detect the device and flash» skips it too: the probe would read the current (wrong) firmware again
-        config.device.skip_probe = identify === true || (this.deviceId === -1 && this.state.deviceState === 8);
-        if (!identify && this.deviceId === 5) {
+        config.device.skip_probe = identify === true || (deviceId === -1 && this.state.deviceState === 8);
+        if (!identify && deviceId === 5) {
             const useNullLab = ottoFlashMode === 'null_lab' || ottoFlashMode === 'auto';
+            config.device.auto_otto = ottoFlashMode === 'auto';
             config.device.use_null_lab = useNullLab;
             if (useNullLab) {
                 config.device.baud_rate = firmwareSettings.baud_rate;
@@ -2051,7 +2050,7 @@ class SearchPanelDeviceComponent extends Component {
 
         // «Retry» in the row repeats exactly this flash
         this._lastFlashArgs = [ottoFlashMode, opts];
-        const targetDeviceId = opts.identify ? -1 : this.deviceId;
+        const targetDeviceId = opts.identify ? -1 : this.state.deviceId;
         const initialStage = (targetDeviceId === 5 && flashMode === 'auto') ? 'null_lab' : 'single';
         const currentSessionId = this._startFlashSession(initialStage, flashMode);
 
@@ -2079,7 +2078,7 @@ class SearchPanelDeviceComponent extends Component {
         notifyFlashingChanged();
         this.setState({flashUi: {active: true, percent: null, text: ''}, detailsOpen: false, logOpen: false});
 
-        var config = this._buildFlashConfig(flashMode, opts.identify);
+        var config = this._buildFlashConfig(flashMode, opts.identify, targetDeviceId);
         config.device.flash_session_id = currentSessionId;
 
         this._logFlashFlow('flashDevice', 'start_flash', {
@@ -2175,7 +2174,7 @@ class SearchPanelDeviceComponent extends Component {
                 flashLogLines.push(this.props.intl.formatMessage(messages.otto_flash_retry_arduino_log));
                 this.forceUpdate();
                 this._stopDataReceivingForFlashedPort();
-                var arduinoConfig = this._buildFlashConfig('arduino');
+                var arduinoConfig = this._buildFlashConfig('arduino', false, targetDeviceId);
                 arduinoConfig.device.flash_session_id = currentSessionId;
                 this.flashStage = 'retry_wait';
                 setTimeout(() => {
@@ -2506,11 +2505,11 @@ class SearchPanelDeviceComponent extends Component {
                                     {intl.formatMessage(messages.row_menu_reflash)}
                                 </button>
                             ) : null}
-                            {firmwareActions && this.state.deviceState === 6 && this.deviceId >= 0 ? (
+                            {firmwareActions && this.state.deviceState === 6 && this.state.deviceId >= 0 ? (
                                 <button
                                     type="button"
                                     className={styles.row_link}
-                                    onClick={() => this.flashDevice(this.deviceId === 5 ? 'auto' : undefined)}
+                                    onClick={() => this.flashDevice(this.state.deviceId === 5 ? 'auto' : undefined)}
                                 >
                                     {intl.formatMessage(messages.row_menu_reflash)}
                                 </button>

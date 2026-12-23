@@ -15,8 +15,8 @@
         "preview": "Otto.jpeg",
         "title": "Dancing robot self test",
         "titleRu": "Самотест танцующего робота",
-        "description": "Give the dancing robot a full check-up: test motors, movements, and reactions step by step before your next creative challenge.",
-        "descriptionRu": "Проведите полный чек-ап танцующего робота: пошагово проверьте моторы, движения и реакции робота перед новым творческим заданием.",
+        "description": "Press Space for one full test or 1–4 for arms, legs, feet and outputs. Press 5 to test after a minute of idle time, 6 for three quick servo cycles, or 0 to return to 90°. The green flag starts a range sensor test.",
+        "descriptionRu": "Пробел запускает полный тест. Клавиши 1–4 проверяют руки, ноги, стопы, матрицу, звук и свет. Клавиша 5 запускает тест через минуту, 6 — три быстрых цикла приводов, 0 возвращает приводы в 90°. Зелёный флаг включает запуск по дальномеру.",
         "tags": ["robbo"]
     }
 ]
