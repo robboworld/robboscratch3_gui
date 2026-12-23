@@ -5,6 +5,14 @@
 
 const DEVICE_IS_READY = 6;
 
+/** Before identification, use the same icon in the pairing picker and in the device row. */
+export function bluetoothDeviceKind (name) {
+    if (/^ROBB?O?-R-/i.test(name) || /^ROB-R-/i.test(name)) return 'robot';
+    if (/^ROBBO-L-/i.test(name)) return 'lab';
+    if (/OTTO|Dancing/i.test(name)) return 'otto';
+    return null;
+}
+
 const safe = fn => {
     try {
         return fn();

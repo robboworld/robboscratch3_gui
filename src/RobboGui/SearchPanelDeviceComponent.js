@@ -14,7 +14,7 @@ import {notifyFirmwareFlashing, notifySearchButtonFeedback} from './search-butto
 
 import { getFirmwareSettingsFromRuntime } from '../lib/settingsLoader';
 import { resolveCf2FirmwareVersionLabel, applyCf2FlashLine } from '../lib/crazyflie-flash-ui';
-import {blocksPortOf} from '../lib/device-rows';
+import {blocksPortOf, bluetoothDeviceKind} from '../lib/device-rows';
 import {isDesktopWithBluetooth} from '../lib/platform';
 import {
     COPTER_FLASH_STEP_MESSAGES,
@@ -1001,10 +1001,7 @@ class SearchPanelDeviceComponent extends Component {
     /** Not answered yet: a Bluetooth name tells the kind (ROBBO-R-…, ROB-R-…, ROBBO-L-…, OTTO…), else null. */
     _bluetoothKind() {
         const btName = this.props.isBluetooth ? (this.props.devicePort || '').replace(/^bluetooth_/, '') : '';
-        if (/^ROBB?O?-R-/i.test(btName) || /^ROB-R-/i.test(btName)) return 'robot';
-        if (/^ROBBO-L-/i.test(btName)) return 'lab';
-        if (/OTTO|Dancing/i.test(btName)) return 'otto';
-        return null;
+        return bluetoothDeviceKind(btName);
     }
 
     /** Title of a device that has not told what it is: the kind from its Bluetooth name, else «Unknown device». */

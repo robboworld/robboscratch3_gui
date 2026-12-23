@@ -127,11 +127,10 @@ class MenuBarDeviceControls extends Component {
                 ));
             }, TRANSIENT_BUTTON_FEEDBACK_MS);
         });
-        // A cable plugged in while the app runs (desktop): only the palette of the new device looks for it,
-        // like the search button does for every kind
+        // A cable or a Bluetooth connection can arrive after the initial search.
         const dca = this.props.vm && this.props.vm.getDCA();
-        if (dca && typeof dca.registerUsbDeviceReadyCallback === 'function') {
-            dca.registerUsbDeviceReadyCallback(this.pickUpPluggedDevice);
+        if (dca && typeof dca.registerDeviceReadyCallback === 'function') {
+            dca.registerDeviceReadyCallback(this.pickUpPluggedDevice);
             // A device plugged in before the start is there to work with: detect USB devices right away
             // (after the settings with the search timeouts are applied); this also starts watching the cable
             this._startupSearchTimer = setTimeout(this.searchUsbDevicesAtStart, STARTUP_USB_SEARCH_DELAY_MS);

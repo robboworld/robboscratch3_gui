@@ -137,58 +137,235 @@
 }
 
 
+/* Pairing shares device icons and row spacing with the saved robots below it. */
+$pair-blue: #0067bc;
+$pair-tint: #eef7ff;
+$pair-line: #c7e1f7;
+
 .pair_add,
 .pair_box {
     box-sizing: border-box;
-    width: 100%;
-    padding: 0.625rem 1rem;
-    border: 0;
-    border-bottom: 1px solid rgba(87, 94, 117, 0.15);
-    background: white;
-    font: inherit;
-    text-align: start;
+    margin: 0.375rem 0.75rem 0.625rem;
+    border: 1px solid $pair-line;
+    border-radius: 0.625rem;
+    color: $text-primary;
+    overflow: hidden;
 }
 
 .pair_add,
-.pair_box button {
-    color: #0067bc;
-    font-weight: bold;
+.pair_robot,
+.pair_close {
+    font: inherit;
+    text-align: start;
     cursor: pointer;
 }
 
-.pair_box button {
-    border: 0;
-    background: transparent;
-    font: inherit;
-    padding: 0.375rem 0;
-}
-
-.pair_robot,
-.pair_actions {
+.pair_add {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
+    gap: 0.625rem;
+    width: calc(100% - 1.5rem);
+    padding: 0.5625rem 0.75rem;
+    background: $pair-tint;
+    color: $pair-blue;
+    font-weight: bold;
+}
+
+.pair_add svg,
+.pair_close svg,
+.pair_symbol svg {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.pair_add svg:last-child {
+    margin-inline-start: auto;
+}
+
+.pair_add svg:last-child,
+.pair_close svg {
+    width: 0.875rem;
+}
+
+[dir="rtl"] .pair_add svg:last-child {
+    transform: scaleX(-1);
+}
+
+.pair_add:hover {
+    background: #dfefff;
+    border-color: #85bce9;
+}
+
+.pair_box {
+    background: $ui-white;
+}
+
+.pair_status {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.625rem 0.75rem;
+    background: $pair-tint;
+    line-height: 1.4;
+    font-weight: bold;
+}
+
+.pair_symbol {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    color: $pair-blue;
+    background-color: #d8ecff;
+}
+
+.pair_symbol svg {
+    margin-inline-start: 0.1875rem;
+}
+
+.pair_busy::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid transparent;
+    border-top-color: currentColor;
+    border-inline-end-color: currentColor;
+    border-radius: 50%;
+    animation: pairingSpin 1s linear infinite;
+}
+
+@keyframes pairingSpin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pair_busy::after { animation: none; }
+}
+
+.pair_hint {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: $popup-font-size-sm;
+    font-weight: normal;
+}
+
+.pair_success { border-color: #afe4c3; }
+.pair_error { border-color: #faccc7; }
+.pair_success .pair_status { background: #ebf9ef; }
+.pair_error .pair_status { background: #fff1ef; }
+.pair_success .pair_symbol { background: #008740; color: white; }
+.pair_error .pair_symbol { background: #c53b40; color: white; }
+.pair_success .pair_symbol svg, .pair_error .pair_symbol svg { margin: 0; }
+
+.pair_robot {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.625rem;
     width: 100%;
-    gap: 0.5rem;
-    margin-top: 0.375rem;
+    padding: 0.625rem 0.75rem;
+    border: 0;
+    background: transparent;
+    color: $text-primary;
 }
 
-.pair_robot bdi {
-    font-size: 0.8125rem;
-    font-family: monospace;
-}
-
-.pair_add:hover,
-.pair_robot:hover {
-    background: #eaf5ff;
-}
-
+.pair_robot + .pair_robot,
 .pair_actions {
-    justify-content: flex-end;
-    gap: 1rem;
+    border-top: 1px solid rgba(87, 94, 117, 0.14);
 }
 
-.pair_actions button:hover {
-    text-decoration: underline;
+.pair_robot > span:first-child {
+    color: $pair-blue;
+    background: $pair-tint;
+}
+
+.pair_robot .pair_name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.pair_address {
+    margin-top: 0.125rem;
+    font: 0.75rem/1.35 monospace;
+    color: #626b81;
+}
+
+.pair_choose {
+    padding: 0.4375rem 0.625rem;
+    border-radius: $form-radius;
+    font-weight: bold;
+    font-size: $popup-font-size-sm;
+    border: 1px solid #91bee9;
+    color: $pair-blue;
+}
+
+.pair_robot:hover,
+.pair_robot:focus-visible {
+    background: #f6faff;
+}
+
+.pair_robot:hover .pair_choose,
+.pair_robot:focus-visible .pair_choose {
+    background: $pair-blue;
+    border-color: $pair-blue;
+    color: white;
+}
+
+.pair_actions .search_again {
+    justify-content: center;
+    width: 100%;
+    min-height: 2.5rem;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    color: $pair-blue;
+}
+
+.pair_actions .search_again:hover {
+    background: $pair-tint;
+}
+
+.pair_close {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    margin-inline-start: auto;
+    margin-inline-end: -0.25rem;
+    border: 0;
+    border-radius: $form-radius;
+    background: none;
+    color: $text-primary;
+}
+
+@media (max-width: 22rem) {
+    .pair_robot {
+        gap: 0.375rem;
+        padding-inline: 0.375rem;
+    }
+
+    .pair_address {
+        font-size: 0.6875rem;
+    }
+}
+
+.pair_close:hover { background: rgba(87, 94, 117, 0.08); }
+
+.pair_add:focus-visible,
+.pair_box button:focus-visible {
+    outline: 2px solid $pair-blue;
+    outline-offset: -2px;
 }

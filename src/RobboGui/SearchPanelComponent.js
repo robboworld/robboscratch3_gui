@@ -3,6 +3,7 @@ import classNames from 'classnames';
 import React, { Component } from 'react';
 import RobboPopupTransition from './RobboPopupTransition';
 import styles from './SearchPanelComponent.css';
+import rowStyles from './SearchPanelDeviceComponent.css';
 import SearchPanelStatusBlock from './SearchPanelStatusBlock';
 import {getMenuBarDropdownTopPx} from '../lib/menu-bar-dropdown-anchor';
 import {
@@ -12,7 +13,7 @@ import {
 } from './search-panel-visibility';
 import {notifyDeviceCount, notifySearchIdle} from './search-button-feedback';
 import {registerEscapeClosable} from '../lib/robbo-popup-escape';
-import {buildDeviceRows, deviceRowsDiffer} from '../lib/device-rows';
+import {bluetoothDeviceKind, buildDeviceRows, deviceRowsDiffer} from '../lib/device-rows';
 import {updateSettingsInStorage} from '../lib/settingsLoader';
 import {findEmptyPanelCause} from '../lib/support-report';
 import {findingMessages} from '../lib/support-report/messages';
@@ -61,34 +62,37 @@ const messages = defineMessages({
     defaultMessage: 'Bluetooth robot? Its search is off: press the Bluetooth button above.'
   },
   pair_add: {id: 'gui.SearchPanel.pair_add', defaultMessage: 'Add a Bluetooth robot'},
+  pair_choose: {id: 'gui.SearchPanel.pair_choose', defaultMessage: 'Add'},
   pair_scanning: {id: 'gui.SearchPanel.pair_scanning', defaultMessage: 'Searching for new robots…'},
   pair_list: {id: 'gui.SearchPanel.pair_list', defaultMessage: 'Choose a robot to pair'},
-  pair_empty: {id: 'gui.SearchPanel.pair_empty', defaultMessage: 'No new robots found. Turn on the robot and make it discoverable.'},
+  pair_empty: {id: 'gui.SearchPanel.pair_empty', defaultMessage: 'No new robots found'},
+  pair_empty_hint: {id: 'gui.SearchPanel.pair_empty_hint', defaultMessage: 'Turn on the robot and make it discoverable.'},
   pair_pairing: {id: 'gui.SearchPanel.pair_pairing', defaultMessage: 'Confirm pairing with {name} in the system dialog.'},
   pair_mac: {id: 'gui.SearchPanel.pair_mac', defaultMessage: 'Select {name} in Bluetooth settings and confirm pairing.'},
   pair_paired: {id: 'gui.SearchPanel.pair_paired', defaultMessage: 'Paired with {name}.'},
-  pair_error: {id: 'gui.SearchPanel.pair_error', defaultMessage: 'Could not pair. Check Bluetooth and try again or pair in system settings.'},
-  pair_close: {id: 'gui.SearchPanel.pair_close', defaultMessage: 'Close'},
-  pair_retry: {id: 'gui.SearchPanel.pair_retry', defaultMessage: 'Scan again'},
+  pair_error: {id: 'gui.SearchPanel.pair_error', defaultMessage: 'Could not pair'},
+  pair_error_hint: {id: 'gui.SearchPanel.pair_error_hint', defaultMessage: 'Check Bluetooth or add the robot in system settings.'},
+  pair_close: {id: 'gui.SearchPanel.pair_close', defaultMessage: 'Close Bluetooth pairing'},
+  pair_retry: {id: 'gui.SearchPanel.pair_retry', defaultMessage: 'Repeat Bluetooth search'},
   bluetooth_search_label: {
     id: 'gui.SearchPanel.bluetooth_search_label',
     description: 'Devices panel header switch (screen readers): search robots over Bluetooth',
-    defaultMessage: 'Search Bluetooth robots'
+    defaultMessage: 'Bluetooth for robots'
   },
   bluetooth_search_on: {
     id: 'gui.SearchPanel.bluetooth_search_on',
     description: 'Tooltip of the Devices panel Bluetooth switch while Bluetooth robots are searched',
-    defaultMessage: 'Bluetooth robots are searched. Click to stop searching them'
+    defaultMessage: 'Stop searching and disconnect all Bluetooth robots from Robbo Scratch'
   },
   bluetooth_search_off: {
     id: 'gui.SearchPanel.bluetooth_search_off',
     description: 'Tooltip of the Devices panel Bluetooth switch while Bluetooth robots are not searched',
-    defaultMessage: 'Bluetooth robots are not searched. Click to search them'
+    defaultMessage: 'Search for and connect Bluetooth robots'
   },
   bluetooth_adapter_off: {
     id: 'gui.SearchPanel.bluetooth_adapter_off',
     description: 'Tooltip of the Devices panel Bluetooth switch: the search is on, but Bluetooth is off on the computer',
-    defaultMessage: 'Bluetooth is off on the computer. Turn it on and press «Search again». Click to stop searching Bluetooth robots'
+    defaultMessage: 'Bluetooth is off on this computer. Turn it on and search again. Click to disable Bluetooth in Robbo Scratch.'
   },
   devices_not_found_step_bluetooth_off: {
     id: 'gui.SearchPanel.devices_not_found_step_bluetooth_off',
@@ -474,36 +478,79 @@ class SearchPanelComponent extends Component {
     const {pairing} = this.state;
     const label = key => this.props.intl.formatMessage(messages[`pair_${key}`],
       {name: pairing && pairing.selected ? pairing.selected.name : ''});
+    const bluetooth = (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 7l10 10-5 5V2l5 5L5 17" />
+        {!pairing && <path d="M17 12h6m-3-3v6" />}
+      </svg>
+    );
     if (!pairing) return (
       <button type="button" className={styles.pair_add} onClick={() => this.startPairing()}>
-        <span aria-hidden="true">＋ </span>{label('add')}
+        {bluetooth}
+        {label('add')}
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>
       </button>
     );
+
     const {phase, robots, selected} = pairing;
-    const message = phase === 'list' && robots.length === 0 ? 'empty' :
+    const busy = phase === 'scanning' || phase === 'pairing';
+    const message = phase === 'list' && !robots.length ? 'empty' :
+      phase === 'scanning' && robots.length ? 'list' :
       phase === 'pairing' && node_process.platform === 'darwin' ? 'mac' : phase;
+    const resultIcon = phase === 'paired' ? 'M5 12l5 5L20 7' :
+      phase === 'error' ? 'M12 5v9m0 4v1' : null;
     return (
-      <div className={styles.pair_box}>
-        <div role="status">{label(message)}</div>
-        {!selected && phase !== 'error' && robots.map(robot => (
-          <button type="button" key={robot.address} className={styles.pair_robot}
-              onClick={() => this._pairing.choose(robot.address)}>
-            <strong>{robot.name}</strong><bdi>{robot.address}</bdi>
+      <div className={classNames(styles.pair_box, {
+        [styles.pair_success]: phase === 'paired',
+        [styles.pair_error]: phase === 'error'
+      })}>
+        <div className={styles.pair_status}>
+          <span className={classNames(styles.pair_symbol, busy && styles.pair_busy)}>
+            {resultIcon ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d={resultIcon} /></svg> : bluetooth}
+          </span>
+          <span role="status">
+            {label(message)}
+            {(message === 'empty' || message === 'error') && (
+              <span className={styles.pair_hint}>{label(`${message}_hint`)}</span>
+            )}
+          </span>
+          <button type="button" className={styles.pair_close} onClick={() => this.closePairing()}
+              aria-label={label('close')} title={label('close')}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5" /></svg>
           </button>
-        ))}
-        <div className={styles.pair_actions}>
-          {phase === 'error' || phase === 'list' ? (
-            <button type="button" onClick={() => this.startPairing()}>{label('retry')}</button>
-          ) : null}
-          <button type="button" onClick={() => this.closePairing()}>{label('close')}</button>
         </div>
+        {!selected && phase !== 'error' && robots.map(robot => {
+          const kind = bluetoothDeviceKind(robot.name) || 'robot';
+          return (
+            <button type="button" key={robot.address} className={styles.pair_robot}
+                onClick={() => this._pairing.choose(robot.address)}>
+              <span className={classNames(rowStyles.row_icon, rowStyles[`row_icon_${kind}`])} aria-hidden="true">
+                <i />
+              </span>
+              <span className={rowStyles.row_text}>
+                <bdi className={classNames(rowStyles.row_title, styles.pair_name)} title={robot.name}>{robot.name}</bdi>
+                <bdi className={styles.pair_address} dir="ltr">{robot.address}</bdi>
+              </span>
+              <span className={styles.pair_choose}>{label('choose')}</span>
+            </button>
+          );
+        })}
+        {(phase === 'error' || phase === 'list') && (
+          <div className={styles.pair_actions}>
+            <button type="button" className={styles.search_again} onClick={() => this.startPairing()}>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3.6H9.9" />
+              </svg>
+              {label('retry')}
+            </button>
+          </div>
+        )}
       </div>
     );
   }
 
   /**
-   * The header switch: Bluetooth robots are searched or not. On: the Bluetooth search runs now (USB devices stay as
-   * they are). Off: robots that are not connected leave the list. Kept in settings.json.
+   * The switch controls RS Bluetooth connections and discovery. USB stays connected.
    */
   toggleBluetoothSearch () {
     this.closePairing();
@@ -748,7 +795,7 @@ class SearchPanelComponent extends Component {
               }
 
               {
-                showDevicesSearching ? (
+                showDevicesSearching && !this.state.pairing ? (
                   <SearchPanelStatusBlock
                       variant="searching"
                       title={this.props.intl.formatMessage(messages.devices_searching)}
